@@ -184,7 +184,8 @@ export class ExpensesController {
                   (SELECT count(*)::int FROM trips t WHERE t.driver_id=u.id AND t.trip_date=$1 AND t.status<>'CANCELLED') AS trips
            FROM users u WHERE u.role='DRIVER' AND u.is_active ORDER BY u.name`, [d.today]),
       };
-      const out: any = { asOf: d.today, month: d.month, sales, stockRows, production, outstanding, drivers };
+      const expensesToday = await all(`SELECT approval_status AS status, count(*)::int AS n, COALESCE(SUM(amount),0)::numeric(14,2)::text AS amount FROM expenses WHERE voided_at IS NULL AND expense_date=$1 GROUP BY approval_status`, [d.today]);
+      const out: any = { asOf: d.today, expensesToday, month: d.month, sales, stockRows, production, outstanding, drivers };
       if (hasPerm(ctx, 'reports.view')) {
         const p: any = await this.pnl(req, d.month, d.today);
         out.financial = { ...p, manufacturingCost: production.monthCost };
@@ -199,7 +200,7 @@ export class ExpensesController {
     const [f, t] = range(from, to);
     return this.db.tx(req.ctx, async c => {
       const q = async (sql: string) => (await c.query(sql, [f, t])).rows;
-      const rev = (await q(`SELECT COALESCE(SUM(subtotal),0)::numeric(14,2)::text v, count(*)::int n FROM invoices WHERE status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`))[0];
+      const rev = (await q(`SELECT COALESCE(SUM(subtotal - tax_total),0)::numeric(14,2)::text v, count(*)::int n FROM invoices WHERE status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`))[0];
       const cn = (await q(`SELECT COALESCE(SUM(amount),0)::numeric(14,2)::text v FROM customer_payments WHERE mode='CREDIT_NOTE' AND status='POSTED' AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`))[0].v;
       const cogs = (await q(`SELECT COALESCE(-SUM(qty*COALESCE(unit_cost,0)),0)::numeric(14,2)::text v FROM stock_movements WHERE reason IN ('SALE','SALE_RETURN') AND (moved_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`))[0].v;
       const loss = (await q(`SELECT COALESCE(-SUM(m.qty*COALESCE(m.unit_cost, bt.unit_cost, it.avg_cost, 0)),0)::numeric(14,2)::text v   -- write-offs often carry no cost: fall back to batch cost, then item average cost
@@ -215,7 +216,7 @@ export class ExpensesController {
         [rev.v, cn, cogs, loss, sal.v, exp.reduce((a: number, r: any) => a + Number(r.amount), 0).toFixed(2), exp.map((r: any) => r.amount)])).rows[0];
       // net profit above subtracted the expense sum passed as $6; keep the same figure in the response
       return {
-        from: f, to: t, basis: 'Accrual. Revenue is before GST. Salaries are counted for whole months inside the range.',
+        from: f, to: t, basis: 'Accrual. Revenue is before GST (the GST inside each selling price is removed). Salaries are counted for whole months inside the range.',
         revenue: rev.v, invoices: rev.n, creditNotes: cn, netRevenue: sum.net_revenue, costOfGoodsSold: cogs, grossProfit: sum.gross_profit,
         stockLosses: loss, expensesByCategory: exp, expensesTotal: sum.expenses_total, salaries: sal.v, salaryMonths: sal.months ? sal.months.split(',') : [], netProfit: sum.net_profit,
       };

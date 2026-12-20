@@ -10,7 +10,7 @@ export default function Trips() {
   const [f, setF] = useState({ driverId: '', tripDate: new Date().toISOString().slice(0, 10), vehicleLocationId: '', sourceLocationId: '', areaIds: [] as string[], destinationText: '', instructions: '' });
   const [rows, setRows] = useState<{ itemId: string; qty: string }[]>([{ itemId: '', qty: '' }]);
   const reload = () => api('/trips').then(setTrips).catch(e => setErr(errText(e)));
-  useEffect(() => { reload(); Promise.all([api('/locations'), api('/areas'), api('/items')]).then(([l, a, i]) => { setLocs(l); setAreas(a); setItems(i.filter((x: any) => x.kind === 'FINISHED')); }); }, []);
+  useEffect(() => { reload(); Promise.all([api('/locations'), api('/areas'), api('/items')]).then(([l, a, i]) => { setLocs(l); setAreas(a.filter((x: any) => x.is_active)); setItems(i.filter((x: any) => x.kind === 'FINISHED')); }); }, []);
   useEffect(() => { api('/drivers').then(setUsers).catch(() => setUsers([])); }, []);
   const show = (id: string) => api(`/trips/${id}`).then(setOpen).catch(e => setErr(errText(e)));
   async function create(e: React.FormEvent) { e.preventDefault(); setErr(''); setMsg('');
@@ -20,6 +20,9 @@ export default function Trips() {
   const dupe = new Set(ready.map(r => r.itemId)).size !== ready.length;
   /** Loads every row in one go (one request, one transaction): either the whole load lands on the vehicle or none of it does. */
   async function doLoad() { setErr(''); setMsg(''); try { await api(`/trips/${open.id}/load`, { method: 'POST', body: { lines: ready.map(r => ({ itemId: r.itemId, qty: r.qty })) } }); setMsg(`Loaded ${ready.length} item(s) on the vehicle`); setRows([{ itemId: '', qty: '' }]); show(open.id); reload(); } catch (x) { setErr(errText(x)); } }
+  const [ra, setRa] = useState({ driverId: '', vehicleLocationId: '' });
+  async function reassign() { setErr(''); setMsg(''); try { await api(`/trips/${open.id}/reassign`, { method: 'POST', body: { driverId: ra.driverId || undefined, vehicleLocationId: ra.vehicleLocationId || undefined } }); setMsg('Trip reassigned'); setRa({ driverId: '', vehicleLocationId: '' }); show(open.id); reload(); } catch (x) { setErr(errText(x)); } }
+  async function cancelTrip() { if (!window.confirm('Cancel this trip? Nothing has been loaded on it.')) return; try { await api(`/trips/${open.id}/cancel`, { method: 'POST' }); setMsg('Trip cancelled'); show(open.id); reload(); } catch (x) { setErr(errText(x)); } }
   const [counts, setCounts] = useState<Record<string, string>>({});
   const wh = () => f.sourceLocationId || locs.find(l => l.type === 'WAREHOUSE')?.id;
   async function close(unload: boolean) { try { await api(`/trips/${open.id}/close`, { method: 'POST', body: unload ? { unloadToLocationId: wh() } : {} }); show(open.id); reload(); } catch (x) { setErr(errText(x)); } }
@@ -42,6 +45,10 @@ export default function Trips() {
       {trips.map(t => <tr key={t.id}><td>{t.trip_no}</td><td>{t.trip_date}</td><td>{t.driver}</td><td>{t.vehicle}</td><td>{(t.areas ?? []).join(', ')}</td><td><span className="pill">{t.status.toLowerCase().replace('_', ' ')}</span></td><td><button className="ghost" onClick={() => show(t.id)}>Open</button></td></tr>)}</tbody></table></div>
     {open && <div className="card"><h3 style={{ marginTop: 0 }}>{open.trip_no} · {open.driver} · <span className="pill">{open.status.toLowerCase().replace('_', ' ')}</span></h3>
       <div>Invoices: <b>{open.sales.invoices}</b> · Invoiced: <b>₹{open.sales.invoiced}</b> · Collected: {open.collected.map((c: any) => `${c.mode} ₹${c.amount}`).join(', ') || '—'}</div>
+      {edit && ['ASSIGNED', 'STOCK_LOADED'].includes(open.status) && <div className="card" style={{ background: '#f8fafc', marginTop: 12 }}><b>Change driver / vehicle</b> <span style={{ color: '#667085' }}>— only before the trip starts.</span><div className="row" style={{ marginTop: 8 }}>
+        <div><label>New driver</label><select value={ra.driverId} onChange={e => setRa({ ...ra, driverId: e.target.value })}><option value="">Keep {open.driver}</option>{users.map(u => <option key={u.id} value={u.id}>{u.name}</option>)}</select></div>
+        {open.status === 'ASSIGNED' && <div><label>New vehicle</label><select value={ra.vehicleLocationId} onChange={e => setRa({ ...ra, vehicleLocationId: e.target.value })}><option value="">Keep current</option>{locs.filter(l => l.type === 'VEHICLE' && l.is_active).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>}
+        <div><button disabled={!ra.driverId && !ra.vehicleLocationId} onClick={reassign}>Reassign</button>{open.status === 'ASSIGNED' && <> <button className="ghost" onClick={cancelTrip}>Cancel trip</button></>}</div></div></div>}
       {edit && !['COMPLETED', 'CANCELLED'].includes(open.status) && <div className="card" style={{ background: '#f8fafc', marginTop: 12 }}><b>Load the vehicle</b> <span style={{ color: '#667085' }}>— add every product the driver will carry, then load once (oldest expiry first).</span>
         {rows.map((r, i) => <div className="row" key={i} style={{ marginTop: 8 }}>
           <div><label>Product</label><select value={r.itemId} onChange={e => setRow(i, { itemId: e.target.value })}><option value="">Select…</option>{items.map(it => <option key={it.id} value={it.id}>{it.name}</option>)}</select></div>

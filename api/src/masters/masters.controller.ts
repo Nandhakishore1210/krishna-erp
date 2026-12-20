@@ -128,6 +128,16 @@ export class MastersController {
       await audit(c, ctx, 'CREATE', 'areas', rows[0].id, null, rows[0]); return rows[0];
     });
   }
+  @Perm('masters.manage') @Patch('areas/:id')
+  editArea(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ name: text(100), isActive: z.boolean() }).partial().strict())) b: { name?: string; isActive?: boolean }) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const old = (await c.query('SELECT * FROM areas WHERE id=$1 FOR UPDATE', [id])).rows[0]; if (!old) throw new NotFoundException('Area not found');
+      if (b.isActive === false && old.is_active && (await c.query(`SELECT 1 FROM trip_areas ta JOIN trips t ON t.id=ta.trip_id WHERE ta.area_id=$1 AND t.status NOT IN ('COMPLETED','CANCELLED') LIMIT 1`, [id])).rowCount) throw new ConflictException('This area is on an open trip. Finish or cancel the trip first.');
+      const a = (await c.query('UPDATE areas SET name=$2, is_active=$3 WHERE id=$1 RETURNING *', [id, b.name ?? old.name, b.isActive ?? old.is_active])).rows[0];
+      await audit(c, ctx, 'UPDATE', 'areas', id, old, a); return a;
+    });
+  }
   @Get('locations') locations(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query('SELECT * FROM locations ORDER BY type, name')).rows); }
   @Perm('masters.manage') @Post('locations')
   addLocation(@Req() req: any, @Body(new ZodPipe(locationSchema)) b: z.infer<typeof locationSchema>) {

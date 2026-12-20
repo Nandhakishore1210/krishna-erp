@@ -216,3 +216,41 @@ describe('trip close, database-level scoping, tenant isolation, invariants', () 
     const neg = (await t.db.query(`SELECT 1 FROM stock_balances WHERE qty < 0`)).rows; expect(neg).toEqual([]);
   });
 });
+
+describe('manager: reassign and cancel trips, manage areas', () => {
+  it('reassigns driver and vehicle before the trip starts, refuses a vehicle swap once stock is loaded, and cancels an empty trip', async () => {
+    const v2 = (await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'TN77ZZ7777', vehicleType: 'Jeeto' })).body;
+    const d2 = (await api().post('/users').set(as(t.admin)).send({ name: 'Second Driver', phone: '9000000077', role: 'DRIVER' })).body.user;
+    const mk = async (date: string) => (await api().post('/trips').set(as(t.mgr)).send({ driverId: ids.driver, tripDate: date, vehicleLocationId: ids.veh, sourceLocationId: ids.wh, areaIds: [ids.a1] })).body.id;
+    const a = await mk('2031-02-01');
+    expect((await api().post(`/trips/${a}/reassign`).set(as(t.mgr)).send({})).status).toBe(400);
+    expect((await api().post(`/trips/${a}/reassign`).set(as(t.mgr)).send({ vehicleLocationId: v2.location_id })).status).toBe(201);
+    expect((await api().post(`/trips/${a}/load`).set(as(t.mgr)).send({ lines: [{ itemId: ids.rice, qty: '1' }] })).status).toBe(201);
+    expect((await api().post(`/trips/${a}/reassign`).set(as(t.mgr)).send({ vehicleLocationId: ids.veh })).status).toBe(409);
+    expect((await api().post(`/trips/${a}/reassign`).set(as(t.mgr)).send({ driverId: d2.id })).status).toBe(201);
+    expect((await api().get(`/trips/${a}`).set(as(t.mgr))).body.driver).toBe('Second Driver');
+    expect((await api().post(`/trips/${a}/cancel`).set(as(t.mgr))).status).toBe(400);   // stock is loaded, so close it instead
+    const b = await mk('2031-02-02'); expect((await api().post(`/trips/${b}/cancel`).set(as(t.mgr))).status).toBe(201);
+    expect((await api().post(`/trips/${b}/reassign`).set(as(t.mgr)).send({ driverId: d2.id })).status).toBe(400);   // cancelled trips cannot be reassigned
+    expect((await api().post(`/trips/${a}/reassign`).set(as(t.drv)).send({ driverId: d2.id })).status).toBe(403);
+  });
+  it('renames and switches off an area; refuses while it is on an open trip', async () => {
+    const ar = (await api().post('/areas').set(as(t.admin)).send({ name: 'Temp Area' })).body;
+    expect((await api().patch(`/areas/${ar.id}`).set(as(t.admin)).send({ name: 'Temp Area 2' })).body.name).toBe('Temp Area 2');
+    expect((await api().patch(`/areas/${ar.id}`).set(as(t.admin)).send({ isActive: false })).body.is_active).toBe(false);
+    expect((await api().patch(`/areas/${ids.a1}`).set(as(t.admin)).send({ isActive: false })).status).toBe(409);   // area 1 is on open trips
+  });
+});
+
+describe('driver: profile and own trip stock', () => {
+  it('shows my profile and my trip reconciliation, and nobody else\'s', async () => {
+    expect((await api().get('/driver/profile').set(as(t.drv))).body.name).toBeTruthy();
+    const trips = (await api().get('/driver/today').set(as(t.drv))).body.trips; const mine = trips[0].id;
+    const all = await Promise.all(trips.map(async (x: any) => (await api().get(`/driver/trips/${x.id}/stock`).set(as(t.drv))).body));
+    const rows = all.find((r: any[]) => r.length > 0) ?? [];   // at least one of today's trips has stock loaded
+    expect(rows.length).toBeGreaterThan(0); expect(rows[0]).toHaveProperty('closing');
+    const other = (await t.db.query(`SELECT id FROM trips WHERE driver_id <> $1 LIMIT 1`, [ids.driver])).rows[0];
+    if (other) expect((await api().get(`/driver/trips/${other.id}/stock`).set(as(t.drv))).status).toBe(404);
+    expect((await api().get(`/driver/trips/${mine}/stock`).set(as(t.mgr))).status).toBe(403);
+  });
+});

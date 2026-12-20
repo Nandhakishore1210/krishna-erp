@@ -5,9 +5,10 @@ import { api, ApiError, errText, logout } from '@/lib/api';
 import { Bundle, QItem, availableBase, clearAll, loadBundle, loadQueue, nextProvisional, notInBundle, outstandingNow, saveBundle, saveQueue } from '@/lib/offline';
 
 const T = (en: string, ta: string) => `${en} · ${ta}`;
+const num3 = (v: string | number) => Number(Number(v).toFixed(3)).toString();
 const rs = (paise: number) => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
 const paise = (s: string | number) => Math.round(Number(s) * 100);
-type View = 'home' | 'areas' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue' | 'report' | 'endtrip';
+type View = 'home' | 'history' | 'vstock' | 'profile' | 'areas' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue' | 'report' | 'endtrip';
 
 export default function Driver() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function Driver() {
   const [payOnly, setPayOnly] = useState({ amount: '', mode: 'CASH' });
   const [st, setSt] = useState(''); const [report, setReport] = useState<any>(null); const [cnt, setCnt] = useState<Record<string, string>>({}); const [cntNote, setCntNote] = useState('');
   const [retInvs, setRetInvs] = useState<any[]>([]); const [retInv, setRetInv] = useState<any>(null); const [retQty, setRetQty] = useState<Record<string, string>>({}); const [retType, setRetType] = useState('DAMAGED'); const [summary, setSummary] = useState<any>(null);
+  const [hist, setHist] = useState<any[] | null>(null); const [vst, setVst] = useState<any[] | null>(null); const [prof, setProf] = useState<any>(null); const [pw, setPw] = useState({ currentPassword: '', newPassword: '', again: '' });
   const syncing = useRef(false);
 
   const persistQ = (n: QItem[]) => { setQ(n); saveQueue(n); };
@@ -120,6 +122,12 @@ export default function Driver() {
     enqueue({ kind: 'return', customerName: cust.name, total: '0', payload: { clientTxnId: crypto.randomUUID(), tripId: trip?.id, customerId: cust.id, returnType: retType, lines } });
     setRetInv(null); setRetQty({}); setView('receipt');
   }
+  async function openHistory() { setView('history'); setHist(null); try { setHist(await api('/driver/invoices')); } catch (e) { setMsg('Needs internet: ' + errText(e)); } }
+  async function openVStock() { setView('vstock'); setVst(null); if (!trip) return; try { setVst(await api(`/driver/trips/${trip.id}/stock`)); } catch (e) { setMsg('Needs internet: ' + errText(e)); } }
+  async function openProfile() { setView('profile'); setProf(null); setPw({ currentPassword: '', newPassword: '', again: '' }); try { setProf(await api('/driver/profile')); } catch { setProf({}); } }
+  async function changePw(e: React.FormEvent) { e.preventDefault(); if (pw.newPassword !== pw.again) { setMsg('The new passwords do not match'); return; }
+    if (pending && !window.confirm(`Changing the password signs you out. Sync the ${pending} waiting item(s) first. Continue anyway?`)) return;
+    try { await api('/users/me/password', { method: 'POST', body: { currentPassword: pw.currentPassword, newPassword: pw.newPassword } }); await logout(); clearAll(); router.replace('/login'); } catch (x) { setMsg(errText(x)); } }
   async function openSummary() { setView('summary'); try { setSummary(await api('/driver/summary')); } catch (e) { setMsg('Needs internet: ' + errText(e)); } }
   async function startTrip() { try { await api(`/driver/trips/${trip.id}/start`, { method: 'POST', body: {} }); await refresh(); } catch (e) { setMsg(errText(e)); } }
   async function signOut() {
@@ -148,9 +156,33 @@ export default function Driver() {
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openSummary}>{T('Today’s collection', 'இன்றைய வசூல்')}</button>
       {trip && trip.status !== 'ASSIGNED' && trip.status !== 'STOCK_LOADED' && <button onClick={openEndTrip} style={{ background: '#b4232c' }}>{T('End trip · count cash', 'பயணம் முடி · பணம் எண்ணு')}</button>}
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={() => setView('queue')}>{T('Queue', 'வரிசை')} ({pending}{rejected ? ` · ${rejected} ✗` : ''})</button>
+      <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openVStock}>{T('Vehicle stock · trip detail', 'வாகன இருப்பு விவரம்')}</button>
+      <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openHistory}>{T('Last 7 days sales', 'கடந்த 7 நாட்கள் விற்பனை')}</button>
+      <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openProfile}>{T('My profile', 'என் விவரம்')}</button>
       {trip && <div className="card"><b>{T('Vehicle stock', 'வாகன இருப்பு')}</b>{b.stock.filter(s => s.location_id === trip.vehicle_location_id).map((s, i) => <div key={i} className="sub">{s.item}{s.batch_no ? ` [${s.batch_no}]` : ''}: {Number(s.qty)} {s.base_unit}</div>)}</div>}
       <button onClick={() => refresh()} disabled={!online} style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>↻ Refresh</button>
       <button onClick={signOut} style={{ background: '#fff', color: '#b42318', border: '1px solid #cdd2da' }}>Sign out</button></>}
+
+    {view === 'history' && <><Bar title={T('Last 7 days', 'கடந்த 7 நாட்கள்')} back="home" />
+      {!hist ? <p className="sub">Loading…</p> : !hist.length ? <div className="card">No sales in the last 7 days.</div> : (() => {
+        const days = new Map<string, any[]>(); hist.forEach(i => { const d = String(i.invoice_date).slice(0, 10); days.set(d, [...(days.get(d) ?? []), i]); });
+        return [...days.entries()].map(([d, list]) => <div key={d} className="card"><b>{d}</b> <span className="sub">· {list.filter(i => i.status === 'POSTED').length} bills · {rs(paise(list.filter(i => i.status === 'POSTED').reduce((a, i) => a + Number(i.grand_total), 0)))}</span>
+          {list.map((i: any) => <div key={i.id} className="sub">{i.invoice_no ?? i.provisional_no} · {i.customer} · {rs(paise(i.grand_total))} · {i.status === 'CANCELLED' ? 'cancelled' : i.payment_status.toLowerCase()}</div>)}</div>); })()}</>}
+
+    {view === 'vstock' && <><Bar title={T('Vehicle stock', 'வாகன இருப்பு')} back="home" />
+      {!trip ? <div className="card">No trip.</div> : !vst ? <p className="sub">Loading…</p> : !vst.length ? <div className="card">Nothing has been loaded for {trip.trip_no} yet.</div> :
+        vst.map(r => <div key={r.item} className="card"><b>{r.item}</b> <span className="sub">({r.unit})</span>
+          <div className="sub">Loaded {num3(r.loaded)} · Sold {num3(r.sold)} · Returned by shops {num3(r.returned_by_customers)} · Unloaded {num3(r.unloaded)}{Number(r.lost) > 0 ? ` · Lost ${num3(r.lost)}` : ''}</div>
+          <div>{T('On vehicle now', 'வாகனத்தில்')}: <b>{num3(r.closing)}</b></div></div>)}
+      <p className="sub">Closing = loaded − sold + returned by shops − unloaded − lost.</p></>}
+
+    {view === 'profile' && <><Bar title={T('My profile', 'என் விவரம்')} back="home" />
+      <div className="card"><b>{prof?.name ?? '…'}</b><div className="sub">{prof?.phone ?? ''} · driver</div></div>
+      <form className="card" onSubmit={changePw}><b>Change password</b>
+        <input type="password" autoComplete="current-password" placeholder="Current password" value={pw.currentPassword} onChange={e => setPw({ ...pw, currentPassword: e.target.value })} required />
+        <input type="password" autoComplete="new-password" minLength={10} placeholder="New password (10+ characters)" value={pw.newPassword} onChange={e => setPw({ ...pw, newPassword: e.target.value })} required />
+        <input type="password" autoComplete="new-password" placeholder="New password again" value={pw.again} onChange={e => setPw({ ...pw, again: e.target.value })} required />
+        <button>Change password</button><p className="sub">You will be signed out and must sign in again.</p></form></>}
 
     {view === 'areas' && <><Bar title={T('Areas', 'பகுதிகள்')} back="home" />
       {areaList.map((a, i) => { const s2 = areaStats(a.id); return <button key={a.id} className="tile" onClick={() => { setAreaF(a.id); setSearch(''); setView('customers'); }}>

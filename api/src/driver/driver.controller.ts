@@ -51,6 +51,21 @@ export class DriverController {
     });
   }
 
+  @Get('profile')
+  profile(@Req() req: any) {
+    return this.db.tx(req.ctx, async c => (await c.query('SELECT name, phone FROM users WHERE id=$1', [req.ctx.userId])).rows[0] ?? {});
+  }
+
+  /** Opening, loaded, sold, returned, unloaded, lost and what should be on the vehicle, for one of my own trips. */
+  @Get('trips/:id/stock')
+  tripStock(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      if (!(await c.query('SELECT 1 FROM trips WHERE id=$1 AND driver_id=$2', [id, ctx.userId])).rowCount) throw new NotFoundException('Trip not found');
+      return (await c.query('SELECT * FROM driver_trip_stock($1)', [id])).rows;
+    });
+  }
+
   @Post('trips/:id/start')
   start(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
     const ctx: Ctx = req.ctx;

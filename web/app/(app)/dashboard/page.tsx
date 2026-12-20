@@ -32,6 +32,7 @@ export default function Dashboard() {
   const keyRaw = (n: string) => g.raw.filter(t => t.name.toLowerCase().includes(n));
   if (!dash) return <><h2>Dashboard</h2>{err ? <div className="err">{err}</div> : <p>Loading…</p>}</>;
   const { sales, production, outstanding, drivers, financial } = dash;
+  const exp = (s: string) => dash.expensesToday?.find((e: any) => e.status === s) ?? { n: 0, amount: '0' };
   const tripN = (s: string) => drivers.trips.find((t: any) => t.status === s)?.n ?? 0;
   const net = Number(sales.month.total) - Number(sales.monthCreditNotes);
 
@@ -44,7 +45,7 @@ export default function Dashboard() {
     <div className="row">
       <Big label="This month after returns" value={inr(net)} /><Big label="This month discounts given" value={inr(sales.monthDiscounts)} />
       <Big label="Cash today" value={inr(mode(sales.collectedToday, 'CASH'))} /><Big label="UPI today" value={inr(mode(sales.collectedToday, 'UPI'))} /><Big label="Bank today" value={inr(mode(sales.collectedToday, 'BANK'))} />
-      <Big label="Credit given today" value={inr(sales.creditToday)} warn={Number(sales.creditToday) > 0} /><Big label="Pending from customers" value={`${inr(sales.pendingCustomers.total)} (${sales.pendingCustomers.n})`} warn /></div>
+      <Big label="Expenses today (approved)" value={inr(exp('APPROVED').amount)} /><Big label="Expenses awaiting approval" value={`${exp('PENDING').n} · ${inr(exp('PENDING').amount)}`} warn={exp('PENDING').n > 0} /><Big label="Credit given today" value={inr(sales.creditToday)} warn={Number(sales.creditToday) > 0} /><Big label="Pending from customers" value={`${inr(sales.pendingCustomers.total)} (${sales.pendingCustomers.n})`} warn /></div>
 
     <h3>Inventory</h3><div className="row">
       <Big label="Raw rice" value={lst(keyRaw('rice')) } /><Big label="Urad dal" value={lst(keyRaw('urad'))} /><Big label="Ragi" value={lst(keyRaw('ragi'))} /><Big label="Kambu" value={lst(keyRaw('kambu'))} /></div>

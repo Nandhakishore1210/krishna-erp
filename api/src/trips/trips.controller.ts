@@ -13,6 +13,7 @@ const tripSchema = z.object({
   plannedStart: z.string().datetime({ offset: true }).optional(),
 });
 const loadSchema = z.object({ lines: z.array(z.object({ itemId: uuid, qty: posQty })).min(1).max(60) });
+const reassignSchema = z.object({ driverId: uuid.optional(), vehicleLocationId: uuid.optional() }).strict().refine(v => v.driverId || v.vehicleLocationId, 'Choose a new driver or vehicle');
 const closeSchema = z.object({ unloadToLocationId: uuid.optional(), counts: z.array(z.object({ itemId: uuid, qty: nonNegQty })).max(60).optional() }).strict();
 
 @Roles('ADMIN', 'MANAGER')
@@ -151,6 +152,25 @@ export class TripsController {
       if (!t) throw new BadRequestException('Only a trip with no stock loaded can be cancelled; close it instead');
       await audit(c, ctx, 'TRIP_CANCEL', 'trips', id, null, null);
       return { id, status: 'CANCELLED' };
+    });
+  }
+
+  /** Hand a trip that has not started to another driver or vehicle. A vehicle with stock already loaded on it cannot be swapped: unload first. */
+  @Perm('trips.manage') @Post(':id/reassign')
+  reassign(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(reassignSchema)) b: z.infer<typeof reassignSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const t = (await c.query('SELECT * FROM trips WHERE id=$1 FOR UPDATE', [id])).rows[0]; if (!t) throw new NotFoundException();
+      if (!['ASSIGNED', 'STOCK_LOADED'].includes(t.status)) throw new BadRequestException('Only a trip that has not started can be reassigned');
+      if (b.driverId) { if (!(await c.query(`SELECT 1 FROM users WHERE id=$1 AND role='DRIVER' AND is_active`, [b.driverId])).rowCount) throw new BadRequestException('Driver not found or inactive'); }
+      if (b.vehicleLocationId && b.vehicleLocationId !== t.vehicle_location_id) {
+        if (t.status !== 'ASSIGNED') throw new ConflictException('Stock is already loaded on this vehicle. Unload it before changing the vehicle.');
+        await this.stock.getLocation(c, b.vehicleLocationId, ['VEHICLE']);
+      }
+      const seq = b.driverId && b.driverId !== t.driver_id ? (await c.query('SELECT COALESCE(max(sequence),0)+1 AS s FROM trips WHERE driver_id=$1 AND trip_date=$2', [b.driverId, t.trip_date])).rows[0].s : t.sequence;
+      const n = (await c.query('UPDATE trips SET driver_id=$2, vehicle_location_id=$3, sequence=$4 WHERE id=$1 RETURNING driver_id, vehicle_location_id', [id, b.driverId ?? t.driver_id, b.vehicleLocationId ?? t.vehicle_location_id, seq])).rows[0];
+      await audit(c, ctx, 'TRIP_REASSIGN', 'trips', id, { driver: t.driver_id, vehicle: t.vehicle_location_id }, { driver: n.driver_id, vehicle: n.vehicle_location_id });
+      return { id, driverId: n.driver_id, vehicleLocationId: n.vehicle_location_id };
     });
   }
 }
