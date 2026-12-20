@@ -68,4 +68,36 @@ describe('Phase 6 — driver day report, cash count, downloads', () => {
     expect((await q('nothing')).status).toBe(400);
     expect((await api().get(`/reports/export?type=sales&from=2020-01-01&to=2026-01-01`).set(as(t.admin))).status).toBe(400);   // longer than a year
   });
+
+  it('duplicates are refused everywhere, ignoring capitals and extra spaces; customers can be edited', async () => {
+    const dup = async (res: any, msg: RegExp) => { expect(res.status).toBe(409); expect(res.body.message).toMatch(msg); };
+    const areas = (await api().get('/areas').set(as(t.admin))).body;
+    // products and packs
+    const items = (await api().get('/items').set(as(t.admin))).body;
+    await dup(await api().post('/items').set(as(t.admin)).send({ name: '  rice   FLOUR ', kind: 'FINISHED', baseUnit: 'kg', gstRate: 0 }), /product with this name/i);
+    await dup(await api().post(`/items/${ids.item}/packs`).set(as(t.admin)).send({ name: '1 KG  pack', conversionQty: '1' }), /pack with that name/i);
+    // vendors
+    const v = await api().post('/vendors').set(as(t.admin)).send({ name: 'Sri Ram Traders', phone: '9811111111', gstin: '33ABCDE1234F1Z5' }); expect(v.status).toBe(201);
+    await dup(await api().post('/vendors').set(as(t.admin)).send({ name: 'sri  ram TRADERS' }), /vendor with this name/i);
+    await dup(await api().post('/vendors').set(as(t.admin)).send({ name: 'Other Name', phone: '9811111111' }), /vendor already has this phone/i);
+    await dup(await api().post('/vendors').set(as(t.admin)).send({ name: 'Another One', gstin: '33ABCDE1234F1Z5' }), /GSTIN/i);
+    // area, vehicle
+    await dup(await api().post('/areas').set(as(t.admin)).send({ name: ' ' + areas[0].name.toUpperCase() + ' ' }), /area with this name/i);
+    const veh = await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'TN 09 AB 5555', description: 'x' }); expect(veh.status).toBe(201);
+    await dup(await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'tn09-ab5555', description: 'y' }), /registration number/i);
+    // customers: same name in the same area or same phone is refused; same name in another area is fine
+    const mk = (b: any) => api().post('/customers').set(as(t.admin)).send({ type: 'SHOP', areaId: areas[0].id, ...b });
+    const a = await mk({ name: 'Murugan Stores', phone: '9822222222' }); expect(a.status).toBe(201);
+    await dup(await mk({ name: '  murugan   stores ' }), /already exists in this area/i);
+    await dup(await mk({ name: 'Different Shop', phone: '9822222222' }), /phone number/i);
+    if (areas.length > 1) expect((await mk({ name: 'Murugan Stores', areaId: areas[1].id })).status).toBe(201);
+    // editing: change fields, clear the phone, and the same duplicate rules apply on edit
+    const b = await mk({ name: 'Velan Stores', phone: '9833333333' }); expect(b.status).toBe(201);
+    await dup(await api().patch(`/customers/${b.body.id}`).set(as(t.admin)).send({ phone: '9822222222' }), /phone number/i);
+    await dup(await api().patch(`/customers/${b.body.id}`).set(as(t.admin)).send({ name: 'MURUGAN STORES' }), /already exists in this area/i);
+    const ok = await api().patch(`/customers/${b.body.id}`).set(as(t.admin)).send({ name: 'Velan Super Stores', ownerName: 'Velan', phone: '', address: 'Main Rd' });
+    expect(ok.status).toBe(200); expect(ok.body).toMatchObject({ name: 'Velan Super Stores', owner_name: 'Velan', phone: null, address: 'Main Rd' });
+    expect((await api().patch(`/customers/${b.body.id}`).set(as(t.admin)).send({ isActive: false })).body.is_active).toBe(false);
+    void items;
+  });
 });

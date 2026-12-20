@@ -10,7 +10,7 @@ const createSchema = z.object({
   address: z.string().max(300).optional(), areaId: uuid, defaultDriverId: uuid.optional(), creditLimit: nonNegMoney.optional(),
 });
 const patchSchema = z.object({
-  name: text(120), ownerName: z.string().max(120), phone, address: z.string().max(300), isActive: z.boolean(), defaultDriverId: uuid.nullable(), creditLimit: nonNegMoney, whatsappOptIn: z.boolean(),
+  name: text(120), ownerName: z.string().max(120), phone: phone.or(z.literal('')), address: z.string().max(300), isActive: z.boolean(), defaultDriverId: uuid.nullable(), creditLimit: nonNegMoney, whatsappOptIn: z.boolean(),
 }).partial().strict();
 const col: Record<string, string> = { name: 'name', ownerName: 'owner_name', phone: 'phone', address: 'address', isActive: 'is_active', defaultDriverId: 'default_driver_id', whatsappOptIn: 'whatsapp_opt_in', creditLimit: 'credit_limit' };
 
@@ -48,7 +48,7 @@ export class CustomersController {
       const old = (await c.query('SELECT * FROM customers WHERE id=$1 FOR UPDATE', [id])).rows[0];
       if (!old) throw new NotFoundException();
       const set = keys.map((k, i) => `${col[k]}=$${i + 2}`).join(',');                // whitelisted column names only
-      const { rows } = await c.query(`UPDATE customers SET ${set}, updated_at=now() WHERE id=$1 RETURNING *`, [id, ...keys.map(k => (b as any)[k])]);
+      const { rows } = await c.query(`UPDATE customers SET ${set}, updated_at=now() WHERE id=$1 RETURNING *`, [id, ...keys.map(k => { const v = (b as any)[k]; return v === '' && ['phone', 'ownerName', 'address'].includes(k) ? null : v; })]);
       if (keys.includes('whatsappOptIn')) await c.query('UPDATE customers SET whatsapp_opt_in_at = CASE WHEN whatsapp_opt_in THEN now() ELSE NULL END WHERE id=$1', [id]);
       await audit(c, ctx, 'UPDATE', 'customers', id, old, rows[0]);
       return rows[0];
