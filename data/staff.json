@@ -14,7 +14,8 @@
       "attendance.manage",
       "expenses.manage",
       "reports.export",
-      "prices.manage"
+      "prices.manage",
+      "masters.manage"
     ]
   },
   {
@@ -29,7 +30,8 @@
       "attendance.manage",
       "expenses.manage",
       "reports.export",
-      "prices.manage"
+      "prices.manage",
+      "masters.manage"
     ]
   },
   {
