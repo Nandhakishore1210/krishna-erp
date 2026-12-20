@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { Db, Ctx } from '../db/db.service';
 import { Roles } from '../auth/guards';
 import { ZodPipe, z, uuid, posQty, posMoney } from '../common/zod';
@@ -29,19 +29,25 @@ export class DriverController {
 
   /** Everything the app needs to work offline for today. All reads go through the driver's RLS scope. */
   @Get('today')
-  today(@Req() req: any) {
+  today(@Req() req: any, @Query('lite') lite?: string) {
     return this.db.tx(req.ctx, async c => {
       const trips = (await c.query(
         `SELECT t.id, t.trip_no, t.status, t.destination_text, t.instructions, t.vehicle_location_id,
-          COALESCE((SELECT json_agg(json_build_object('id',a.id,'name',a.name) ORDER BY a.name) FROM trip_areas ta JOIN areas a ON a.id=ta.area_id WHERE ta.trip_id=t.id),'[]') AS areas
+          COALESCE((SELECT json_agg(json_build_object('id',a.id,'name',a.name,'order',ta.visit_order) ORDER BY ta.visit_order, a.name) FROM trip_areas ta JOIN areas a ON a.id=ta.area_id WHERE ta.trip_id=t.id),'[]') AS areas
          FROM trips t WHERE t.trip_date = biz_today() AND t.status NOT IN ('CANCELLED') ORDER BY t.sequence`)).rows;
       const customers = (await c.query(
         `SELECT o.customer_id AS id, o.name, cu.name_ta, o.type, o.area_id, o.phone, o.credit_limit::text, o.outstanding::text FROM v_customer_outstanding o JOIN customers cu ON cu.id=o.customer_id ORDER BY o.name`)).rows;
       const stock = (await c.query(
         `SELECT b.location_id, b.item_id, i.name AS item, i.base_unit, b.batch_id, bt.batch_no, bt.expiry_date::text, b.qty::text
          FROM stock_balances b JOIN items i ON i.id=b.item_id LEFT JOIN batches bt ON bt.id=b.batch_id WHERE b.qty > 0 ORDER BY i.name, bt.expiry_date NULLS LAST`)).rows;
-      const catalog = (await c.query(CATALOG_SQL)).rows;
-      return { serverTime: new Date().toISOString(), trips, customers, stock, catalog };
+      // shops this driver has already billed or collected from today, so the area screen can show progress
+      const visited = (await c.query(
+        `SELECT DISTINCT customer_id FROM (
+           SELECT customer_id FROM invoices WHERE driver_id=$1 AND status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date=biz_today()
+           UNION ALL SELECT customer_id FROM customer_payments WHERE collected_by=$1 AND status='POSTED' AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date=biz_today()) v`, [req.ctx.userId])).rows.map((r: any) => r.customer_id);
+      // the price catalogue is large and changes rarely: a refresh after syncing (lite) leaves it out and the app keeps its copy
+      const catalog = lite === '1' ? null : (await c.query(CATALOG_SQL)).rows;
+      return { serverTime: new Date().toISOString(), trips, customers, stock, catalog, visited };
     });
   }
 
@@ -76,7 +82,7 @@ export class DriverController {
     for (const s of b.sales) await run(s, sale, (c, v) => this.sales.postInvoice(c, ctx, v));
     for (const p of b.payments) await run(p, payment, (c, v) => this.sales.collectPayment(c, ctx, v));
     for (const r of b.returns) await run(r, returnSchema, (c, v) => this.returns.create(c, ctx, v));
-    return { results };
+    return { results, serverTime: new Date().toISOString() };
   }
 
   /** What I collected today and whether it has been settled with the office. */

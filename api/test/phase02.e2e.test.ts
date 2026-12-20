@@ -51,6 +51,14 @@ describe('trips and driver sales', () => {
     const b = ld.body.loaded.filter((x: any) => x.item === 'Idli/Dosa Batter'); expect(b.map((x: any) => x.qty)).toEqual(['10.000', '2.000']);
     expect((await api().get(`/trips/${ids.trip}`).set(as(t.mgr))).body.status).toBe('STOCK_LOADED');
   });
+  it('driver gets areas in the manager order, visited shops, and a light refresh without the price list', async () => {
+    const d = (await api().get('/driver/today').set(as(t.drv))).body;
+    expect(d.trips[0].areas[0]).toMatchObject({ id: ids.a1, order: 1 }); expect(Array.isArray(d.visited)).toBe(true); expect(d.catalog.length).toBeGreaterThan(0);
+    const lite = (await api().get('/driver/today?lite=1').set(as(t.drv))).body;
+    expect(lite.catalog).toBeNull(); expect(lite.stock.length).toBe(d.stock.length);
+    const two = await api().post('/trips').set(as(t.mgr)).send({ driverId: ids.driver, tripDate: '2030-01-01', vehicleLocationId: ids.veh, sourceLocationId: ids.wh, areaIds: [ids.a2, ids.a1] });
+    expect((await api().get('/trips?date=2030-01-01').set(as(t.mgr))).body.find((x: any) => x.id === two.body.id).areas).toEqual(['Area 2', 'Area 1']);
+  });
   it('driver sees only today\'s trip areas\' customers and no office endpoints', async () => {
     const d = (await api().get('/driver/today').set(as(t.drv))).body;
     expect(d.trips).toHaveLength(1); expect(d.customers.length).toBeGreaterThan(0);

@@ -36,7 +36,7 @@ export class TripsController {
       await c.query(
         `INSERT INTO trips (id,business_id,trip_no,trip_date,sequence,driver_id,vehicle_location_id,source_location_id,destination_text,instructions,planned_start,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
         [id, ctx.businessId, no, b.tripDate, seq, b.driverId, b.vehicleLocationId, b.sourceLocationId, b.destinationText ?? null, b.instructions ?? null, b.plannedStart ?? null, ctx.userId]);
-      for (const a of new Set(b.areaIds)) await c.query('INSERT INTO trip_areas (trip_id,area_id) VALUES ($1,$2)', [id, a]);
+      let ao = 1; for (const a of new Set(b.areaIds)) await c.query('INSERT INTO trip_areas (trip_id,area_id,visit_order) VALUES ($1,$2,$3)', [id, a, ao++]);   // visit order = the order the manager picked
       let order = 1; for (const cu of b.customerIds ?? []) await c.query('INSERT INTO trip_customers (trip_id,customer_id,visit_order) VALUES ($1,$2,$3)', [id, cu, order++]);
       await audit(c, ctx, 'CREATE', 'trips', id, null, { no, ...b });
       return { id, tripNo: no, sequence: seq };
@@ -47,7 +47,7 @@ export class TripsController {
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestException('date must be YYYY-MM-DD');
     return this.db.tx(req.ctx, async c => (await c.query(
       `SELECT t.id, t.trip_no, t.trip_date::text, t.sequence, t.status, t.destination_text, d.name AS driver, v.name AS vehicle,
-        (SELECT json_agg(a.name ORDER BY a.name) FROM trip_areas ta JOIN areas a ON a.id=ta.area_id WHERE ta.trip_id=t.id) AS areas
+        (SELECT json_agg(a.name ORDER BY ta.visit_order, a.name) FROM trip_areas ta JOIN areas a ON a.id=ta.area_id WHERE ta.trip_id=t.id) AS areas
        FROM trips t JOIN users d ON d.id=t.driver_id JOIN locations v ON v.id=t.vehicle_location_id
        WHERE ($1::date IS NULL OR t.trip_date=$1) ORDER BY t.trip_date DESC, t.sequence LIMIT 200`, [date ?? null])).rows);
   }

@@ -2,12 +2,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, errText, logout } from '@/lib/api';
-import { Bundle, QItem, availableBase, clearAll, loadBundle, loadQueue, nextProvisional, saveBundle, saveQueue } from '@/lib/offline';
+import { Bundle, QItem, availableBase, clearAll, loadBundle, loadQueue, nextProvisional, notInBundle, outstandingNow, saveBundle, saveQueue } from '@/lib/offline';
 
 const T = (en: string, ta: string) => `${en} · ${ta}`;
 const rs = (paise: number) => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
 const paise = (s: string | number) => Math.round(Number(s) * 100);
-type View = 'home' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue' | 'report' | 'endtrip';
+type View = 'home' | 'areas' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue' | 'report' | 'endtrip';
 
 export default function Driver() {
   const router = useRouter();
@@ -21,8 +21,11 @@ export default function Driver() {
   const syncing = useRef(false);
 
   const persistQ = (n: QItem[]) => { setQ(n); saveQueue(n); };
-  const refresh = useCallback(async () => {
-    try { const d = await api<Bundle>('/driver/today'); setB(d); saveBundle(d); setNeedLogin(false); return d; }
+  const refresh = useCallback(async (lite = false) => {
+    try {
+      const prev = loadBundle(); const d = await api<Bundle>(`/driver/today${lite && prev?.catalog ? '?lite=1' : ''}`);
+      if (!d.catalog) d.catalog = prev?.catalog ?? [];
+      setB(d); saveBundle(d); setNeedLogin(false); return d; }
     catch (e) { if (e instanceof ApiError && e.status === 401) setNeedLogin(true); return null; }
   }, []);
 
@@ -30,12 +33,12 @@ export default function Driver() {
     if (syncing.current) return; const queue = loadQueue(); const pending = queue.filter(x => x.status === 'PENDING'); if (!pending.length) return;
     syncing.current = true; setBusy(true);
     try {
-      const r = await api<{ results: any[] }>('/driver/sync', { method: 'POST', body: { sales: pending.filter(x => x.kind === 'sale').map(x => x.payload), payments: pending.filter(x => x.kind === 'payment').map(x => x.payload), returns: pending.filter(x => x.kind === 'return').map(x => x.payload) } });
+      const r = await api<{ results: any[]; serverTime: string }>('/driver/sync', { method: 'POST', body: { sales: pending.filter(x => x.kind === 'sale').map(x => x.payload), payments: pending.filter(x => x.kind === 'payment').map(x => x.payload), returns: pending.filter(x => x.kind === 'return').map(x => x.payload) } });
       const next = queue.map(x => { const res = r.results.find(y => y.clientTxnId === x.payload.clientTxnId); if (!res || x.status !== 'PENDING') return x;
-        if (res.status === 'OK' || res.status === 'DUPLICATE') return { ...x, status: 'SYNCED' as const, invoiceId: x.kind === 'sale' ? res.id : undefined, invoiceNo: res.invoiceNo ?? res.receiptNo ?? res.returnNo ?? res.return_no, grandTotal: res.grandTotal, error: undefined };
+        if (res.status === 'OK' || res.status === 'DUPLICATE') return { ...x, status: 'SYNCED' as const, syncedAt: r.serverTime, invoiceId: x.kind === 'sale' ? res.id : undefined, invoiceNo: res.invoiceNo ?? res.receiptNo ?? res.returnNo ?? res.return_no, grandTotal: res.grandTotal, error: undefined };
         return res.retry ? x : { ...x, status: 'REJECTED' as const, error: res.error }; });
       persistQ(next); setReceipt(cur => cur ? next.find(x => x.payload.clientTxnId === cur.payload.clientTxnId) ?? cur : cur);
-      const rej = next.filter(x => x.status === 'REJECTED').length; setMsg(rej ? `${rej} item(s) were rejected — see Queue` : 'Synced ✓'); await refresh();
+      const rej = next.filter(x => x.status === 'REJECTED').length; setMsg(rej ? `${rej} item(s) were rejected — see Queue` : 'Synced ✓'); await refresh(true);
     } catch (e) { if (e instanceof ApiError && e.status === 401) setNeedLogin(true); else setMsg('No connection — saved on this phone, will sync later'); }
     finally { syncing.current = false; setBusy(false); }
   }, [refresh]);
@@ -46,21 +49,28 @@ export default function Driver() {
     const on = () => { setOnline(true); syncNow(); }; const off = () => setOnline(false);
     window.addEventListener('online', on); window.addEventListener('offline', off);
     (async () => { if (navigator.onLine) { await syncNow(); await refresh(); } })();
-    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+    // keep trying while anything is waiting (weak signal comes and goes), and catch up when the app comes back to the screen
+    const tick = setInterval(() => { if (navigator.onLine && loadQueue().some(x => x.status === 'PENDING')) syncNow(); }, 15000);
+    const vis = () => { if (!document.hidden && navigator.onLine) { syncNow(); } };
+    document.addEventListener('visibilitychange', vis);
+    return () => { clearInterval(tick); document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', on); window.removeEventListener('offline', off); };
   }, [refresh, syncNow]);
 
   const trip = b?.trips.find(t => t.id === tripId) ?? b?.trips[0];
   useEffect(() => { if (trip && !tripId) setTripId(trip.id); }, [trip, tripId]);
   const live = trip && ['STARTED', 'IN_PROGRESS'].includes(trip.status);
   const areaIds = new Set((trip?.areas ?? []).map((a: any) => a.id));
+  const areaList: { id: string; name: string }[] = trip?.areas ?? [];
+  const visitedIds = useMemo(() => { const v = new Set<string>(b?.visited ?? []); if (b) for (const x of q) if (notInBundle(b, x) && x.payload.customerId) v.add(x.payload.customerId); return v; }, [b, q]);
+  const areaStats = (areaId: string) => { const shops = (b?.customers ?? []).filter(c => c.area_id === areaId); return { shops: shops.length, done: shops.filter(c => visitedIds.has(c.id)).length }; };
   const customers = useMemo(() => (b?.customers ?? []).filter(c => areaIds.has(c.area_id) && (!areaF || c.area_id === areaF) && (!search || c.name.toLowerCase().includes(search.toLowerCase()) || (c.name_ta ?? '').includes(search) || (c.phone ?? '').includes(search))), [b, trip, areaF, search]); // eslint-disable-line
   const pending = q.filter(x => x.status === 'PENDING').length, rejected = q.filter(x => x.status === 'REJECTED').length;
 
-  const packs = b?.catalog ?? [];
+  const allPacks = b?.catalog ?? []; const packs = useMemo(() => !b || !trip ? [] : allPacks.filter(p => availableBase(b, q, trip.vehicle_location_id, p.item_id, allPacks) > 1e-9), [b, q, trip, allPacks]);   // only what is on the vehicle
   const priceOf = (p: any) => paise((cust?.type === 'INDIVIDUAL' ? p.price_individual : p.price_shop) ?? 0);
-  const cartLines = Object.entries(cart).filter(([, v]) => Number(v) > 0).map(([packId, qty]) => { const p = packs.find(x => x.pack_id === packId)!; return { p, qty, amount: Math.round(Number(qty) * 1000 * priceOf(p) / 1000) }; });
+  const cartLines = Object.entries(cart).filter(([, v]) => Number(v) > 0).map(([packId, qty]) => { const p = allPacks.find(x => x.pack_id === packId)!; return { p, qty, amount: Math.round(Number(qty) * 1000 * priceOf(p) / 1000) }; });
   const total = Math.round(cartLines.reduce((a, l) => a + l.amount, 0) / 100) * 100;   // server rounds the bill to the rupee
-  const itemAvail = (p: any) => b && trip ? availableBase(b, q, trip.vehicle_location_id, p.item_id, packs) : 0;
+  const itemAvail = (p: any) => b && trip ? availableBase(b, q, trip.vehicle_location_id, p.item_id, allPacks) : 0;
   const overStock = cartLines.find(l => Number(l.qty) * Number(l.p.conversion_qty) > itemAvail(l.p) + 1e-9);
 
   const paidNow = st === 'PAID_CASH' || st === 'PAID_UPI' ? total : st === 'PARTIAL' ? paise(pay.amount || 0) : 0;
@@ -133,22 +143,27 @@ export default function Driver() {
         <div className="sub">{trip.areas.map((a: any) => a.name).join(', ')} {trip.destination_text ? `→ ${trip.destination_text}` : ''}</div>{trip.instructions && <div className="sub">{trip.instructions}</div>}
         {trip.status === 'STOCK_LOADED' && <button onClick={startTrip} disabled={!online}>{T('Start trip', 'பயணம் தொடங்கு')}</button>}
         {trip.status === 'ASSIGNED' && <div className="sub">Waiting for the manager to load stock.</div>}</div>}
-      {live && <button onClick={() => setView('customers')}>{T('Customers', 'வாடிக்கையாளர்கள்')}</button>}
+      {live && <button onClick={() => { setAreaF(''); setView('areas'); }}>{T('Areas & shops', 'பகுதிகள் · கடைகள்')}</button>}
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openReport}>{T('Day report (shops, pending, cash)', 'இன்றைய அறிக்கை')}</button>
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openSummary}>{T('Today’s collection', 'இன்றைய வசூல்')}</button>
       {trip && trip.status !== 'ASSIGNED' && trip.status !== 'STOCK_LOADED' && <button onClick={openEndTrip} style={{ background: '#b4232c' }}>{T('End trip · count cash', 'பயணம் முடி · பணம் எண்ணு')}</button>}
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={() => setView('queue')}>{T('Queue', 'வரிசை')} ({pending}{rejected ? ` · ${rejected} ✗` : ''})</button>
       {trip && <div className="card"><b>{T('Vehicle stock', 'வாகன இருப்பு')}</b>{b.stock.filter(s => s.location_id === trip.vehicle_location_id).map((s, i) => <div key={i} className="sub">{s.item}{s.batch_no ? ` [${s.batch_no}]` : ''}: {Number(s.qty)} {s.base_unit}</div>)}</div>}
-      <button onClick={refresh} disabled={!online} style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>↻ Refresh</button>
+      <button onClick={() => refresh()} disabled={!online} style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>↻ Refresh</button>
       <button onClick={signOut} style={{ background: '#fff', color: '#b42318', border: '1px solid #cdd2da' }}>Sign out</button></>}
 
-    {view === 'customers' && <><Bar title={T('Customers', 'வாடிக்கையாளர்கள்')} back="home" />
-      <input placeholder="Search" value={search} onChange={e => setSearch(e.target.value)} />
-      <select value={areaF} onChange={e => setAreaF(e.target.value)}><option value="">All areas</option>{(trip?.areas ?? []).map((a: any) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-      {customers.map(c => <button key={c.id} className="tile" onClick={() => { setCust(c); setView('customer'); }}><b>{c.name}</b>{c.name_ta && <span style={{ marginLeft: 6, color: '#667085' }}>{c.name_ta}</span>}{Number(c.outstanding) > 0 && <span className="low" style={{ float: 'right' }}>{rs(paise(c.outstanding))}</span>}<div className="sub">{c.type.toLowerCase()} · {c.phone ?? ''}</div></button>)}</>}
+    {view === 'areas' && <><Bar title={T('Areas', 'பகுதிகள்')} back="home" />
+      {areaList.map((a, i) => { const s2 = areaStats(a.id); return <button key={a.id} className="tile" onClick={() => { setAreaF(a.id); setSearch(''); setView('customers'); }}>
+        <b>{i + 1}. {a.name}</b><span style={{ float: 'right' }} className={s2.done === s2.shops && s2.shops > 0 ? '' : 'sub'}>{s2.done === s2.shops && s2.shops > 0 ? '✓ ' : ''}{s2.done}/{s2.shops} {T('shops', 'கடைகள்')}</span></button>; })}
+      {!areaList.length && <p className="sub">No areas on this trip.</p>}</>}
+
+    {view === 'customers' && <><Bar title={areaList.find(a => a.id === areaF)?.name ?? T('Customers', 'வாடிக்கையாளர்கள்')} back={areaF ? 'areas' : 'home'} />
+      <input placeholder="Search shop" value={search} onChange={e => setSearch(e.target.value)} />
+      {customers.map(c => <button key={c.id} className="tile" onClick={() => { setCust(c); setView('customer'); }}><b>{c.name}</b>{c.name_ta && <span style={{ marginLeft: 6, color: '#667085' }}>{c.name_ta}</span>}{visitedIds.has(c.id) && <span style={{ marginLeft: 6 }}>✓</span>}{outstandingNow(b, q, c.id, c.outstanding) > 0 && <span className="low" style={{ float: 'right' }}>{rs(paise(outstandingNow(b, q, c.id, c.outstanding)))}</span>}<div className="sub">{c.type.toLowerCase()} · {c.phone ?? ''}</div></button>)}
+      {!customers.length && <p className="sub">No shops found.</p>}</>}
 
     {view === 'customer' && cust && <><Bar title={cust.name} back="customers" />
-      <div className="card">{T('Outstanding', 'நிலுவை')}: <b className={Number(cust.outstanding) > 0 ? 'low' : ''}>{rs(paise(cust.outstanding))}</b>{Number(cust.credit_limit) > 0 && <div className="sub">Credit limit {rs(paise(cust.credit_limit))}</div>}</div>
+      <div className="card">{T('Outstanding', 'நிலுவை')}: <b className={outstandingNow(b, q, cust.id, cust.outstanding) > 0 ? 'low' : ''}>{rs(paise(outstandingNow(b, q, cust.id, cust.outstanding)))}</b>{Number(cust.credit_limit) > 0 && <div className="sub">Credit limit {rs(paise(cust.credit_limit))}</div>}</div>
       <button onClick={() => { setCart({}); setView('sale'); }}>{T('New sale', 'புதிய விற்பனை')}</button>
       <button onClick={openReturn} style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>{T('Return goods', 'பொருள் திரும்ப')}</button>
       <div className="card"><b>{T('Collect payment', 'பணம் வசூல்')}</b><input inputMode="decimal" placeholder="₹" value={payOnly.amount} onChange={e => setPayOnly({ ...payOnly, amount: e.target.value })} />
@@ -170,7 +185,11 @@ export default function Driver() {
       {packs.map(p => { const avail = itemAvail(p); const v = cart[p.pack_id] ?? ''; const step = (d: number) => setCart({ ...cart, [p.pack_id]: String(Math.max(0, Number(v || 0) + d)) });
         return <div key={p.pack_id} className="card" style={{ opacity: avail <= 0 ? .45 : 1 }}><b>{p.item_name}</b> · {p.pack_name}<div className="sub">{rs(priceOf(p))} · {T('left', 'இருப்பு')} {Number(avail.toFixed(3))} {p.base_unit}</div>
           {p.is_loose ? <input inputMode="decimal" placeholder={p.base_unit} value={v} onChange={e => setCart({ ...cart, [p.pack_id]: e.target.value })} />
-            : <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button onClick={() => step(-1)}>−</button><b style={{ minWidth: 40, textAlign: 'center', fontSize: 22 }}>{v || 0}</b><button onClick={() => step(1)} disabled={avail <= 0}>+</button></div>}</div>; })}
+            : <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button onClick={() => step(-1)}>−</button>
+                <input inputMode="numeric" aria-label={`Quantity of ${p.item_name}`} style={{ width: 80, textAlign: 'center', fontSize: 22, fontWeight: 700 }} placeholder="0" value={v}
+                  onChange={e => setCart({ ...cart, [p.pack_id]: e.target.value.replace(/\D/g, '') })} />
+                <button onClick={() => step(1)} disabled={avail <= 0}>+</button></div>}</div>; })}
+      {!packs.length && <div className="card">{T('Nothing is loaded on the vehicle.', 'வாகனத்தில் பொருள் இல்லை.')}</div>}
       <div className="tot"><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{T('Total', 'மொத்தம்')}</span><b style={{ fontSize: 22 }}>{rs(total)}</b></div>
         {overStock && <div className="err">Not enough {overStock.p.item_name} on the vehicle</div>}
         {cartLines.length > 0 && !overStock && <><div className="sub" style={{ marginTop: 6 }}>{T('How was it paid?', 'எப்படி செலுத்தினார்?')}</div>
