@@ -4,8 +4,8 @@ import { resolve } from 'path';
 import { Client } from 'pg';
 
 /** Business details for the bills, and the staff register with salaries. Safe to run again: it never overwrites a salary that was already set, and never touches a name that exists. */
-export async function loadInitialData(url: string, biz: any, emps: any[], businessId?: string, catalog?: any[]) {
-  const c = new Client({ connectionString: url }); await c.connect(); const out = { updatedBusiness: false, addedEmployees: 0, salariesSet: 0, addedItems: 0 };
+export async function loadInitialData(url: string, biz: any, emps: any[], businessId?: string, catalog?: any[], vehicles?: { regNo: string; type: string }[]) {
+  const c = new Client({ connectionString: url }); await c.connect(); const out = { updatedBusiness: false, addedEmployees: 0, salariesSet: 0, addedItems: 0, addedVehicles: 0 };
   try {
     await c.query('BEGIN');
     const bs = (await c.query('SELECT id FROM businesses')).rows; const id = businessId ?? (bs.length === 1 ? bs[0].id : null); if (!id) throw new Error('Several businesses exist; pass BUSINESS_ID');
@@ -26,6 +26,11 @@ export async function loadInitialData(url: string, biz: any, emps: any[], busine
         await c.query('INSERT INTO price_list_items (business_id,pack_id,price,min_price) VALUES ($1,$2,$3,$4)', [id, p.id, price, Math.floor(price * 0.9)]);
       }
     }
+    for (const v of vehicles ?? []) {   // fleet: a vehicle is also a stock location, so both are created together; existing numbers are left alone
+      const r = await c.query(`INSERT INTO vehicles (business_id,reg_no,vehicle_type) VALUES ($1,$2,$3) ON CONFLICT (business_id,reg_no) DO NOTHING RETURNING id`, [id, v.regNo.toUpperCase(), v.type]);
+      if (!r.rowCount) continue; out.addedVehicles++;
+      await c.query(`INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,$2,'VEHICLE',$3)`, [id, `${v.type} ${v.regNo.toUpperCase()}`, r.rows[0].id]);
+    }
     await c.query('COMMIT'); return out;
   } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } finally { await c.end(); }
 }
@@ -33,6 +38,6 @@ export async function loadInitialData(url: string, biz: any, emps: any[], busine
 if (require.main === module) {
   const url = process.env.MIGRATION_DATABASE_URL; if (!url) { console.error('MIGRATION_DATABASE_URL is required'); process.exit(1); }
   const d = resolve(__dirname, '../../data'); const rd = (f: string) => JSON.parse(readFileSync(resolve(d, f), 'utf8'));
-  loadInitialData(url, rd('business.json'), rd('employees.json'), process.env.BUSINESS_ID, rd('catalog.json').items)
-    .then(r => console.log(`Business details ${r.updatedBusiness ? 'saved' : 'unchanged'}; ${r.addedEmployees} staff added; ${r.salariesSet} salaries set; ${r.addedItems} products added.`)).catch(e => { console.error(e.message); process.exit(1); });
+  loadInitialData(url, rd('business.json'), rd('employees.json'), process.env.BUSINESS_ID, rd('catalog.json').items, rd('vehicles.json'))
+    .then(r => console.log(`Business details ${r.updatedBusiness ? 'saved' : 'unchanged'}; ${r.addedEmployees} staff added; ${r.salariesSet} salaries set; ${r.addedItems} products added; ${r.addedVehicles} vehicles added.`)).catch(e => { console.error(e.message); process.exit(1); });
 }
