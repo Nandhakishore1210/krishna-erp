@@ -118,7 +118,25 @@ describe('Phase 4 — expenses and P&L', () => {
     expect((await api().post('/expenses').set(as(t.mgr)).send({ ...body, clientTxnId: randomUUID(), expenseDate: old })).status).toBe(403);
     expect((await api().post('/expenses').set(as(t.admin)).send({ ...body, clientTxnId: randomUUID(), expenseDate: old, amount: '0' })).status).toBe(400);
     expect((await api().post('/expenses').set(as(t.admin)).send({ ...body, clientTxnId: randomUUID(), expenseDate: old, amount: '250.50', mode: 'BANK' })).status).toBe(201);
-    const list = (await api().get(`/expenses?from=${old}&to=${ids.today}`).set(as(t.mgr))).body; expect(list.total).toBe('750.50'); expect(list.rows).toHaveLength(2);
+    expect(a.body.status).toBe('PENDING');   // a manager's entry waits for the Admin
+    let list = (await api().get(`/expenses?from=${old}&to=${ids.today}`).set(as(t.mgr))).body; expect(list.total).toBe('250.50'); expect(list.rows).toHaveLength(2);
+    expect(list.byStatus.find((x: any) => x.status === 'PENDING')).toMatchObject({ n: 1, amount: '500.00' });
+    expect((await api().post(`/expenses/${ids.exp}/decide`).set(as(t.mgr)).send({ decision: 'APPROVE' })).status).toBe(403);   // managers cannot approve unless given the permission
+    expect((await api().post(`/expenses/${ids.exp}/decide`).set(as(t.admin)).send({ decision: 'REJECT' })).status).toBe(400);  // a reason is needed
+    expect((await api().post(`/expenses/${ids.exp}/decide`).set(as(t.admin)).send({ decision: 'APPROVE' })).status).toBe(201);
+    expect((await api().post(`/expenses/${ids.exp}/decide`).set(as(t.admin)).send({ decision: 'APPROVE' })).status).toBe(409);
+    list = (await api().get(`/expenses?from=${old}&to=${ids.today}`).set(as(t.mgr))).body; expect(list.total).toBe('750.50');
+  });
+  it('rejected expenses stay visible but never count; receipts attach and download; unpaid can be marked paid', async () => {
+    const mk = async (amount: string, extra: any = {}) => (await api().post('/expenses').set(as(t.mgr)).send({ clientTxnId: randomUUID(), expenseDate: ids.today, categoryId: ids.fuel, amount, mode: 'CASH', ...extra })).body.id;
+    const r = await mk('77'); expect((await api().post(`/expenses/${r}/decide`).set(as(t.admin)).send({ decision: 'REJECT', note: 'no bill' })).status).toBe(201);
+    const l = (await api().get(`/expenses?from=${ids.today}&to=${ids.today}&status=REJECTED`).set(as(t.admin))).body; expect(l.rows.map((x: any) => x.decision_note)).toContain('no bill'); expect(l.total).not.toContain('77');
+    const u = await mk('40', { paymentStatus: 'UNPAID' });
+    expect((await api().post(`/expenses/${u}/receipt`).set(as(t.mgr)).send({ filename: 'bill.png', mime: 'image/png', dataBase64: Buffer.from('fakepng-bytes').toString('base64') })).status).toBe(201);
+    expect((await api().post(`/expenses/${u}/receipt`).set(as(t.mgr)).send({ filename: 'x.exe', mime: 'application/x-msdownload', dataBase64: 'AAAAAAAAAAAA' })).status).toBe(400);
+    const got = (await api().get(`/expenses/${u}/receipt`).set(as(t.mgr))).body; expect(Buffer.from(got.data_base64, 'base64').toString()).toBe('fakepng-bytes');
+    expect((await api().post(`/expenses/${u}/paid`).set(as(t.mgr))).status).toBe(201); expect((await api().post(`/expenses/${u}/paid`).set(as(t.mgr))).status).toBe(409);
+    expect((await api().get(`/expenses/${u}/receipt`).set(as(t.drv))).status).toBe(403);
   });
 
   it('a manager can void only their own entry from today', async () => {

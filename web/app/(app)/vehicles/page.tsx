@@ -40,7 +40,7 @@ export default function Vehicles() {
       setX({ ...x, amount: '', note: '' }); setTxn(crypto.randomUUID()); await loadCosts(); }, 'Vehicle expense recorded'); };
 
   const active = rows.filter(v => v.is_active); const shown = showOld ? rows : active;
-  const byVehicle = new Map<string, number>(); costs.rows.filter(r => !r.voided_at).forEach(r => byVehicle.set(r.vehicle, (byVehicle.get(r.vehicle) ?? 0) + Number(r.amount)));
+  const byVehicle = new Map<string, number>(); costs.rows.filter(r => !r.voided_at && r.approval_status === 'APPROVED').forEach(r => byVehicle.set(r.vehicle, (byVehicle.get(r.vehicle) ?? 0) + Number(r.amount)));
   return (<>
     <h2>Vehicles</h2>{err && <div className="err" role="alert">{err}</div>}{msg && <div className="okmsg" role="status">{msg}</div>}
     {edit && <form className="card" onSubmit={add}><h3 style={{ marginTop: 0 }}>New vehicle</h3><div className="row">
@@ -71,7 +71,7 @@ export default function Vehicles() {
       <div className="card"><h3 style={{ marginTop: 0 }}>Vehicle costs</h3><div className="row">
         <div><label>From</label><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></div><div><label>To</label><input type="date" value={to} onChange={e => setTo(e.target.value)} /></div></div>
         <table><thead><tr><th>Date</th><th>Vehicle</th><th>Category</th><th>Note</th><th className="n">Amount</th></tr></thead><tbody>
-          {costs.rows.map(r => <tr key={r.id} style={r.voided_at ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><td>{r.expense_date}</td><td>{r.vehicle}</td><td>{r.category}</td><td>{r.note ?? ''}</td><td className="n">{inr(r.amount)}</td></tr>)}
+          {costs.rows.map(r => <tr key={r.id} style={r.voided_at ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><td>{r.expense_date}</td><td>{r.vehicle}</td><td>{r.category}</td><td>{r.note ?? ''}{r.approval_status !== 'APPROVED' ? <span className="pill" style={{ marginLeft: 6 }}>{r.approval_status.toLowerCase()}</span> : null}</td><td className="n">{inr(r.amount)}</td></tr>)}
           {!costs.rows.length && <tr><td colSpan={5} style={{ color: '#667085' }}>No vehicle expenses in this period.</td></tr>}</tbody>
           {byVehicle.size > 0 && <tfoot>{[...byVehicle].map(([reg, t]) => <tr key={reg}><td colSpan={4}><b>{reg}</b> total</td><td className="n"><b>{inr(t)}</b></td></tr>)}</tfoot>}</table></div></>}
   </>);
