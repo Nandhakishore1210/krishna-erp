@@ -1,0 +1,18 @@
+{
+  "_note": "Starter catalogue. Prices are placeholders - edit them on the Items page before billing. Existing items are never changed.",
+  "items": [
+    { "name": "Wheat Flour",   "kind": "FINISHED", "unit": "kg", "gst": 0, "loose": true,  "shelfDays": 120, "packs": [["500 g pack", 0.5, 28], ["1 kg pack", 1, 50], ["Loose (per kg)", 1, 48]] },
+    { "name": "Murukku Flour", "kind": "FINISHED", "unit": "kg", "gst": 0, "loose": false, "shelfDays": 120, "packs": [["500 g pack", 0.5, 45], ["1 kg pack", 1, 85]] },
+    { "name": "Coconut Oil",   "kind": "FINISHED", "unit": "l",  "gst": 5, "loose": false, "shelfDays": 365, "packs": [["500 ml bottle", 0.5, 140], ["1 l bottle", 1, 270]] },
+    { "name": "Sesame Oil",    "kind": "FINISHED", "unit": "l",  "gst": 5, "loose": false, "shelfDays": 365, "packs": [["500 ml bottle", 0.5, 230], ["1 l bottle", 1, 440]] },
+    { "name": "Groundnut Oil", "kind": "FINISHED", "unit": "l",  "gst": 5, "loose": false, "shelfDays": 365, "packs": [["500 ml bottle", 0.5, 120], ["1 l bottle", 1, 230]] },
+    { "name": "Castor Oil",    "kind": "FINISHED", "unit": "l",  "gst": 5, "loose": false, "shelfDays": 730, "packs": [["100 ml bottle", 0.1, 40], ["500 ml bottle", 0.5, 150]] },
+    { "name": "Ragi Whole",        "kind": "RAW", "unit": "kg" }, { "name": "Kambu Whole", "kind": "RAW", "unit": "kg" },
+    { "name": "Wheat (raw)",       "kind": "RAW", "unit": "kg" }, { "name": "Copra (dry coconut)", "kind": "RAW", "unit": "kg" },
+    { "name": "Sesame Seed",       "kind": "RAW", "unit": "kg" }, { "name": "Groundnut (raw)", "kind": "RAW", "unit": "kg" },
+    { "name": "Castor Seed",       "kind": "RAW", "unit": "kg" }, { "name": "Raw Rice (Idli)", "kind": "RAW", "unit": "kg" },
+    { "name": "Salt", "kind": "RAW", "unit": "kg" }, { "name": "Jaggery", "kind": "RAW", "unit": "kg" },
+    { "name": "Oil Bottle 500 ml", "kind": "PACKAGING", "unit": "pcs", "gst": 12 }, { "name": "Oil Bottle 1 l", "kind": "PACKAGING", "unit": "pcs", "gst": 12 },
+    { "name": "Packing Cover 1 kg", "kind": "PACKAGING", "unit": "pcs", "gst": 12 }, { "name": "Carton Box", "kind": "PACKAGING", "unit": "pcs", "gst": 12 }
+  ]
+}

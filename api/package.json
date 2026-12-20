@@ -1,0 +1,47 @@
+{
+  "name": "api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/src/main.js",
+    "dev": "ts-node-dev --respawn src/main.ts",
+    "migrate": "ts-node scripts/migrate.ts",
+    "seed": "ts-node scripts/seed.ts",
+    "import:shops": "ts-node scripts/import-shops.ts",
+    "create:staff": "ts-node scripts/create-staff.ts",
+    "test": "jest --runInBand",
+    "dev:embedded": "npm run build && node scripts/embedded-dev.mjs",
+    "backup": "ts-node scripts/backup.ts",
+    "backup:verify": "ts-node scripts/backup.ts verify"
+  },
+  "dependencies": {
+    "@nestjs/common": "^11.2.14",
+    "@nestjs/core": "^11.2.14",
+    "@nestjs/platform-express": "^11.2.14",
+    "@nestjs/throttler": "^6.8.0",
+    "argon2": "^0.41.1",
+    "dotenv": "^16.4.5",
+    "helmet": "^7.1.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.12.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^4.17.21",
+    "@types/jest": "^29.5.12",
+    "@types/jsonwebtoken": "^9.0.6",
+    "@types/node": "^20.14.0",
+    "@types/pg": "^8.11.6",
+    "@types/supertest": "^6.0.2",
+    "embedded-postgres": "^17.5.0-beta.15",
+    "jest": "^29.7.0",
+    "supertest": "^7.0.0",
+    "ts-jest": "^29.2.0",
+    "ts-node": "^10.9.2",
+    "ts-node-dev": "^2.0.0",
+    "typescript": "^5.5.0"
+  }
+}

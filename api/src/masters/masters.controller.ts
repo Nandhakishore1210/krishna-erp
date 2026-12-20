@@ -1,0 +1,134 @@
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { Db, Ctx } from '../db/db.service';
+import { Perm, Roles, hasPerm } from '../auth/guards';
+import { ZodPipe, z, text, uuid, nonNegMoney, posQty, isoDate } from '../common/zod';
+import { audit } from '../common/audit';
+
+const itemSchema = z.object({
+  name: text(120), kind: z.enum(['RAW', 'PACKAGING', 'FINISHED']), baseUnit: z.enum(['kg', 'l', 'pcs']),
+  hsnCode: z.string().max(10).optional(), gstRate: z.number().min(0).max(100).default(0),
+  allowLoose: z.boolean().default(false), shelfLifeDays: z.number().int().positive().optional(),
+  trackBatch: z.boolean().default(false), minStock: z.number().min(0).default(0),
+});
+const itemPatch = itemSchema.partial().extend({ isActive: z.boolean().optional() }).strict();
+const packSchema = z.object({ name: text(80), conversionQty: posQty, isLoose: z.boolean().default(false), sku: z.string().max(40).optional(), barcode: z.string().max(40).optional() });
+const priceSchema = z.object({
+  customerType: z.enum(['SHOP', 'INDIVIDUAL']).nullable().default(null),
+  price: nonNegMoney, minPrice: nonNegMoney.optional(), maxDiscountPct: z.number().min(0).max(100).optional(), effectiveFrom: isoDate.optional(),
+}).refine(v => v.minPrice === undefined || Number(v.minPrice) <= Number(v.price), { message: 'minPrice cannot exceed price', path: ['minPrice'] });
+const nameOnly = z.object({ name: text(100) });
+const vehicleSchema = z.object({ regNo: text(20), description: z.string().max(200).optional() });
+const locationSchema = z.object({ name: text(100), type: z.enum(['WAREHOUSE', 'FACTORY', 'DEPOT', 'IN_TRANSIT', 'DAMAGED', 'EXPIRED', 'INSPECTION', 'WASTAGE']), areaId: uuid.optional() });
+
+const colMap: Record<string, string> = { name: 'name', kind: 'kind', baseUnit: 'base_unit', hsnCode: 'hsn_code', gstRate: 'gst_rate', allowLoose: 'allow_loose',
+  shelfLifeDays: 'shelf_life_days', trackBatch: 'track_batch', minStock: 'min_stock', isActive: 'is_active' };
+
+@Roles('ADMIN', 'MANAGER')
+@Controller()
+export class MastersController {
+  constructor(private db: Db) {}
+
+  private strip(ctx: Ctx, r: any) { if (!hasPerm(ctx, 'reports.margins')) delete r.avg_cost; return r; }
+
+  @Get('items') items(@Req() req: any, @Query('q') q?: string) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const { rows } = await c.query(
+        `SELECT i.*, COALESCE((SELECT json_agg(p ORDER BY p.conversion_qty) FROM item_packs p WHERE p.item_id=i.id AND p.is_active),'[]') AS packs
+         FROM items i WHERE ($1::text IS NULL OR i.name ILIKE '%'||$1||'%') ORDER BY i.name LIMIT 500`, [q?.slice(0, 50) ?? null]);
+      return rows.map(r => this.strip(ctx, r));
+    });
+  }
+
+  @Perm('masters.manage') @Post('items')
+  create(@Req() req: any, @Body(new ZodPipe(itemSchema)) b: z.infer<typeof itemSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const { rows } = await c.query(
+        `INSERT INTO items (business_id,name,kind,base_unit,hsn_code,gst_rate,allow_loose,shelf_life_days,track_batch,min_stock) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *`,
+        [ctx.businessId, b.name, b.kind, b.baseUnit, b.hsnCode ?? null, b.gstRate, b.allowLoose, b.shelfLifeDays ?? null, b.trackBatch, b.minStock]);
+      await audit(c, ctx, 'CREATE', 'items', rows[0].id, null, rows[0]);
+      return this.strip(ctx, rows[0]);
+    });
+  }
+
+  @Perm('masters.manage') @Patch('items/:id')
+  update(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(itemPatch)) b: z.infer<typeof itemPatch>) {
+    const ctx: Ctx = req.ctx;
+    const keys = Object.keys(b).filter(k => colMap[k]);
+    if (!keys.length) return this.db.tx(ctx, async c => (await c.query('SELECT * FROM items WHERE id=$1', [id])).rows[0]);
+    return this.db.tx(ctx, async c => {
+      const old = (await c.query('SELECT * FROM items WHERE id=$1 FOR UPDATE', [id])).rows[0];
+      if (!old) throw new NotFoundException();
+      const set = keys.map((k, i) => `${colMap[k]}=$${i + 2}`).join(',');       // column names come from a fixed whitelist, never user input
+      const { rows } = await c.query(`UPDATE items SET ${set}, updated_at=now() WHERE id=$1 RETURNING *`, [id, ...keys.map(k => (b as any)[k])]);
+      await audit(c, ctx, 'UPDATE', 'items', id, old, rows[0]);
+      return this.strip(ctx, rows[0]);
+    });
+  }
+
+  @Perm('masters.manage') @Post('items/:id/packs')
+  addPack(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(packSchema)) b: z.infer<typeof packSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const item = (await c.query('SELECT allow_loose FROM items WHERE id=$1', [id])).rows[0];
+      if (!item) throw new NotFoundException();
+      if (b.isLoose && !item.allow_loose) throw new BadRequestException('This item does not allow loose sales');
+      const conv = b.isLoose ? '1' : b.conversionQty;
+      const { rows } = await c.query(`INSERT INTO item_packs (business_id,item_id,name,conversion_qty,is_loose,sku,barcode) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`,
+        [ctx.businessId, id, b.name, conv, b.isLoose, b.sku ?? null, b.barcode ?? null]);
+      await audit(c, ctx, 'CREATE', 'item_packs', rows[0].id, null, rows[0]);
+      return rows[0];
+    });
+  }
+
+  @Perm('masters.manage') @Post('packs/:id/prices')
+  setPrice(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(priceSchema)) b: z.infer<typeof priceSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      if (!(await c.query('SELECT 1 FROM item_packs WHERE id=$1', [id])).rowCount) throw new NotFoundException();
+      const { rows } = await c.query(
+        `INSERT INTO price_list_items (business_id,pack_id,customer_type,price,min_price,max_discount_pct,effective_from,created_by) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7::date,current_date),$8) RETURNING *`,
+        [ctx.businessId, id, b.customerType, b.price, b.minPrice ?? null, b.maxDiscountPct ?? null, b.effectiveFrom ?? null, ctx.userId]);
+      await audit(c, ctx, 'PRICE_SET', 'price_list_items', rows[0].id, null, rows[0]);   // price history is append-only: a new row, never an edit
+      return rows[0];
+    });
+  }
+  @Get('packs/:id/prices') prices(@Req() req: any, @Param('id', ParseUUIDPipe) id: string) {
+    return this.db.tx(req.ctx, async c => (await c.query('SELECT * FROM price_list_items WHERE pack_id=$1 ORDER BY effective_from DESC, created_at DESC LIMIT 100', [id])).rows);
+  }
+
+  @Get('drivers') drivers(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query(`SELECT id, name, phone FROM users WHERE role='DRIVER' AND is_active ORDER BY name`)).rows); }
+
+  // ---- areas / vehicles / locations ----
+  @Get('areas') areas(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query('SELECT * FROM areas ORDER BY name')).rows); }
+  @Perm('masters.manage') @Post('areas')
+  addArea(@Req() req: any, @Body(new ZodPipe(nameOnly)) b: z.infer<typeof nameOnly>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const { rows } = await c.query('INSERT INTO areas (business_id,name) VALUES ($1,$2) RETURNING *', [ctx.businessId, b.name]);
+      await audit(c, ctx, 'CREATE', 'areas', rows[0].id, null, rows[0]); return rows[0];
+    });
+  }
+  @Get('locations') locations(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query('SELECT * FROM locations ORDER BY type, name')).rows); }
+  @Perm('masters.manage') @Post('locations')
+  addLocation(@Req() req: any, @Body(new ZodPipe(locationSchema)) b: z.infer<typeof locationSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const { rows } = await c.query('INSERT INTO locations (business_id,name,type,area_id) VALUES ($1,$2,$3,$4) RETURNING *', [ctx.businessId, b.name, b.type, b.areaId ?? null]);
+      await audit(c, ctx, 'CREATE', 'locations', rows[0].id, null, rows[0]); return rows[0];
+    });
+  }
+  @Get('vehicles') vehicles(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query('SELECT v.*, l.id AS location_id FROM vehicles v LEFT JOIN locations l ON l.vehicle_id=v.id ORDER BY reg_no')).rows); }
+  /** A vehicle is a stock location: creating one creates its VEHICLE location in the same transaction. */
+  @Perm('masters.manage') @Post('vehicles')
+  addVehicle(@Req() req: any, @Body(new ZodPipe(vehicleSchema)) b: z.infer<typeof vehicleSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const v = (await c.query('INSERT INTO vehicles (business_id,reg_no,description) VALUES ($1,$2,$3) RETURNING *', [ctx.businessId, b.regNo.toUpperCase(), b.description ?? null])).rows[0];
+      const l = (await c.query(`INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,$2,'VEHICLE',$3) RETURNING id`, [ctx.businessId, `Vehicle ${v.reg_no}`, v.id])).rows[0];
+      await audit(c, ctx, 'CREATE', 'vehicles', v.id, null, v);
+      return { ...v, location_id: l.id };
+    });
+  }
+}

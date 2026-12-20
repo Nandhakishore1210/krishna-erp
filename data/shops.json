@@ -1,0 +1,1472 @@
+[
+{
+"no": 1,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "ARS Maligai",
+"shopTa": "ஏஆர்எஸ் மளிகை"
+},
+{
+"no": 2,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Aswin Maligai",
+"shopTa": "அஸ்வின் மளிகை"
+},
+{
+"no": 3,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "RR Maligai",
+"shopTa": "ஆர்ஆர் மளிகை"
+},
+{
+"no": 4,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Sundari Kadai",
+"shopTa": "சுந்தரி கடை"
+},
+{
+"no": 5,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Police Bhai",
+"shopTa": "போலீஸ் பாய்"
+},
+{
+"no": 6,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Kottarkundru Maligai",
+"shopTa": "கொட்டார்குன்று மளிகை"
+},
+{
+"no": 7,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Shanthi Maligai",
+"shopTa": "சாந்தி மளிகை"
+},
+{
+"no": 8,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Mixture Factory",
+"shopTa": "மிக்சர் பேக்டரி"
+},
+{
+"no": 9,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 10,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "GSM Supermarket",
+"shopTa": "ஜிஎஸ்எம் சூப்பர் மார்க்கெட்"
+},
+{
+"no": 11,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "PRS",
+"shopTa": "பிஆர்எஸ்"
+},
+{
+"no": 12,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Raja Maligai",
+"shopTa": "ராஜா மளிகை"
+},
+{
+"no": 13,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Mettur Maligai",
+"shopTa": "மேட்டூர் மளிகை"
+},
+{
+"no": 14,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Raj Chettiar",
+"shopTa": "ராஜ் செட்டியார்"
+},
+{
+"no": 15,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Ice School Bhai",
+"shopTa": "ஐஸ் ஸ்கூல் பாய்"
+},
+{
+"no": 16,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Thaluthalai Kadai",
+"shopTa": "தழுதாழை கடை"
+},
+{
+"no": 17,
+"area": "Arumbavoor",
+"areaTa": "அரும்பாவூர்",
+"shop": "Karthi Maligai",
+"shopTa": "கார்த்தி மளிகை"
+},
+{
+"no": 18,
+"area": "Vengalam",
+"areaTa": "வெ ங்கலம்",
+"shop": "Vengalam Kadai",
+"shopTa": "வெ ங்கலம் கடை"
+},
+{
+"no": 19,
+"area": "Vengalam",
+"areaTa": "வெ ங்கலம்",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 20,
+"area": "Vengalam",
+"areaTa": "வெ ங்கலம்",
+"shop": "Teppakulam Kadai",
+"shopTa": "தெப்பக்குளம் கடை"
+},
+{
+"no": 21,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Chips Kadai",
+"shopTa": "சிப்ஸ் கடை"
+},
+{
+"no": 22,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Mohan Maligai",
+"shopTa": "மோகன் மளிகை"
+},
+{
+"no": 23,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 24,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 25,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Akshaya Supermarket",
+"shopTa": "அக்ஷயா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 26,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Muniyandi Hotel",
+"shopTa": "முனியாண்டி ஹோட்டல்"
+},
+{
+"no": 27,
+"area": "Krishnapuram",
+"areaTa": "கிருஷ்ணாபுரம்",
+"shop": "Service Road",
+"shopTa": "சர்வீஸ் ரோடு"
+},
+{
+"no": 28,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Venkateshwara Maligai",
+"shopTa": "வெ ங்கடேஸ்வரா மளிகை"
+},
+{
+"no": 29,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Venkateswar",
+"shopTa": "வெ ங்கடேஸ்வர்"
+},
+{
+"no": 30,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Selvam Maligai",
+"shopTa": "செல்வம் மளிகை"
+},
+{
+"no": 31,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "SK Maligai",
+"shopTa": "எஸ்கே மளிகை"
+},
+{
+"no": 32,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Supermarket",
+"shopTa": "சூப்பர் மார்க்கெட்"
+},
+{
+"no": 33,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Thata Kadai",
+"shopTa": "தாத்தா கடை"
+},
+{
+"no": 34,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Paati Kadai",
+"shopTa": "பாட்டி கடை"
+},
+{
+"no": 35,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Kovil Kadai",
+"shopTa": "கோவில் கடை"
+},
+{
+"no": 36,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Veppanthattai Main Road Kadai",
+"shopTa": "வே ப்பந்தட்டை மெயின் ரோடு கடை"
+},
+{
+"no": 37,
+"area": "Veppanthattai",
+"areaTa": "வே ப்பந்தட்டை ",
+"shop": "Chola Supermarket",
+"shopTa": "சோழா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 38,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Medical",
+"shopTa": "மெடிக்கல்"
+},
+{
+"no": 39,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Andal Maligai",
+"shopTa": "ஆண்டாள் மளிகை"
+},
+{
+"no": 40,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 41,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Raja Maligai",
+"shopTa": "ராஜா மளிகை"
+},
+{
+"no": 42,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Auto Kadai",
+"shopTa": "ஆட்டோ கடை"
+},
+{
+"no": 43,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Patti Kadai",
+"shopTa": "பாட்டி கடை"
+},
+{
+"no": 44,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Prakash Maligai",
+"shopTa": "பிரகாஷ் மளிகை"
+},
+{
+"no": 45,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "JP Maligai",
+"shopTa": "ஜேபி மளிகை"
+},
+{
+"no": 46,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Kadakal Kadai",
+"shopTa": "கடக்கல் கடை"
+},
+{
+"no": 47,
+"area": "Esanai",
+"areaTa": "எசனை ",
+"shop": "Esanai Paati Kadai",
+"shopTa": "எசனை பாட்டி கடை"
+},
+{
+"no": 48,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "Sai Krishna",
+"shopTa": "சாய் கிருஷ்ணா"
+},
+{
+"no": 49,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "ATM Supermarket",
+"shopTa": "ஏடிஎம் சூப்பர் மார்க்கெட்"
+},
+{
+"no": 50,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "Oviya Supermarket",
+"shopTa": "ஓவியா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 51,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "Durai Maligai",
+"shopTa": "துரை மளிகை"
+},
+{
+"no": 52,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "Kai Kadai",
+"shopTa": "காய் கடை"
+},
+{
+"no": 53,
+"area": "Anamangalam",
+"areaTa": "அனமங்கலம்",
+"shop": "Church Kadai",
+"shopTa": "சர்ச் கடை"
+},
+{
+"no": 54,
+"area": "Arasalur",
+"areaTa": "அரசலூர்",
+"shop": "Karuvachi Kadai",
+"shopTa": "கருவாச்சி கடை"
+},
+{
+"no": 55,
+"area": "Arasalur",
+"areaTa": "அரசலூர்",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 56,
+"area": "Kallapati",
+"areaTa": "கல்லப்பட்டி",
+"shop": "Sivakumar Kadai",
+"shopTa": "சிவகுமார் கடை"
+},
+{
+"no": 57,
+"area": "Kallapati",
+"areaTa": "கல்லப்பட்டி",
+"shop": "Kallapati Kadai",
+"shopTa": "கல்லப்பட்டி கடை"
+},
+{
+"no": 58,
+"area": "Udumbiyam",
+"areaTa": "உடும்பியம்",
+"shop": "MSK Maligai",
+"shopTa": "எம்எஸ்கே மளிகை"
+},
+{
+"no": 59,
+"area": "Udumbiyam",
+"areaTa": "உடும்பியம்",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 60,
+"area": "Udumbiyam",
+"areaTa": "உடும்பியம்",
+"shop": "Udumbiyam Chettiar",
+"shopTa": "உடும்பியம் செட்டியார்"
+},
+{
+"no": 61,
+"area": "Laduvadi",
+"areaTa": "லாடுவாடி",
+"shop": "Vivek Kadai",
+"shopTa": "விவே க் கடை"
+},
+{
+"no": 62,
+"area": "Laduvadi",
+"areaTa": "லாடுவாடி",
+"shop": "Trichendoor Maligai",
+"shopTa": "திருச்செந்தூர் மளிகை"
+},
+{
+"no": 63,
+"area": "Laduvadi",
+"areaTa": "லாடுவாடி",
+"shop": "Om Sakthi Maligai",
+"shopTa": "ஓம் சக்தி மளிகை"
+},
+{
+"no": 64,
+"area": "Laduvadi",
+"areaTa": "லாடுவாடி",
+"shop": "Medical",
+"shopTa": "மெடிக்கல்"
+},
+{
+"no": 65,
+"area": "Laduvadi",
+"areaTa": "லாடுவாடி",
+"shop": "Raja Maligai",
+"shopTa": "ராஜா மளிகை"
+},
+{
+"no": 66,
+"area": "Ki. Rajapalayam",
+"areaTa": "கி. ராஜபாளையம்",
+"shop": "Priya Maligai",
+"shopTa": "பிரியா மளிகை"
+},
+{
+"no": 67,
+"area": "Ki. Rajapalayam",
+"areaTa": "கி. ராஜபாளையம்",
+"shop": "Vasavi Maligai",
+"shopTa": "வாசவி மளிகை"
+},
+{
+"no": 68,
+"area": "Nerkunam",
+"areaTa": "நெற்குணம்",
+"shop": "Mano Maligai",
+"shopTa": "மனோ மளிகை"
+},
+{
+"no": 69,
+"area": "Nerkunam",
+"areaTa": "நெற்குணம்",
+"shop": "Vinayaga Supermarket",
+"shopTa": "விநாயகா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 70,
+"area": "Nerkunam",
+"areaTa": "நெற்குணம்",
+"shop": "Mahalakshmi Maligai",
+"shopTa": "மகாலட்சுமி மளிகை"
+},
+{
+"no": 71,
+"area": "Nerkunam",
+"areaTa": "நெற்குணம்",
+"shop": "Passambloor Road Opp Kadai",
+"shopTa": "பசும்பலூர் ரோடு எதிரில் கடை"
+},
+{
+"no": 72,
+"area": "Nerkunam",
+"areaTa": "நெற்குணம்",
+"shop": "Sajan Maligai",
+"shopTa": "சாஜன் மளிகை"
+},
+{
+"no": 73,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Jayashankar Maligai",
+"shopTa": "ஜெயசங்கர் மளிகை"
+},
+{
+"no": 74,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Ponnusamy Maligai",
+"shopTa": "பொன்னுசாமி மளிகை"
+},
+{
+"no": 75,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Jayakumar Maligai",
+"shopTa": "ஜெயக்குமார் மளிகை"
+},
+{
+"no": 76,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Jayaseelan Maligai",
+"shopTa": "ஜெயசீலன் மளிகை"
+},
+{
+"no": 77,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Devendaran Maligai",
+"shopTa": "தேவே ந்திரன் மளிகை"
+},
+{
+"no": 78,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "Singapore Supermarket",
+"shopTa": "சிங்கப்பூர் சூப்பர் மார்க்கெட்"
+},
+{
+"no": 79,
+"area": "Passambaloor",
+"areaTa": "பசும்பலூர்",
+"shop": "CKR Maligai",
+"shopTa": "சிகேஆர் மளிகை"
+},
+{
+"no": 80,
+"area": "Pimbalur",
+"areaTa": "பிம்பலூர்",
+"shop": "Pimbalur Shop 1",
+"shopTa": "பிம்பலூர் கடை 1"
+},
+{
+"no": 81,
+"area": "Pimbalur",
+"areaTa": "பிம்பலூர்",
+"shop": "Pimbalur Shop 2",
+"shopTa": "பிம்பலூர் கடை 2"
+},
+{
+"no": 82,
+"area": "Vanarampundi",
+"areaTa": "வானரம்பூண்டி",
+"shop": "Govindasamy Maligai",
+"shopTa": "கோவிந்தசாமி மளிகை"
+},
+{
+"no": 83,
+"area": "Vanarampundi",
+"areaTa": "வானரம்பூண்டி",
+"shop": "Taj Maligai",
+"shopTa": "தாஜ் மளிகை"
+},
+{
+"no": 84,
+"area": "Vanarampundi",
+"areaTa": "வானரம்பூண்டி",
+"shop": "Deeban Maligai",
+"shopTa": "தீபன் மளிகை"
+},
+{
+"no": 85,
+"area": "V. Kalathur",
+"areaTa": "வி. களத்தூர்",
+"shop": "Devendaran Maligai",
+"shopTa": "தேவே ந்திரன் மளிகை"
+},
+{
+"no": 86,
+"area": "V. Kalathur",
+"areaTa": "வி. களத்தூர்",
+"shop": "Anai Maligai",
+"shopTa": "ஆனை மளிகை"
+},
+{
+"no": 87,
+"area": "Agaram",
+"areaTa": "அகரம்",
+"shop": "Venkateshwara Maligai",
+"shopTa": "வெ ங்கடேஸ்வரா மளிகை"
+},
+{
+"no": 88,
+"area": "Tiruvalandurai",
+"areaTa": "திருவாலந்துறை",
+"shop": "Gowthami Maligai",
+"shopTa": "கௌதமி மளிகை"
+},
+{
+"no": 89,
+"area": "Tiruvalandurai",
+"areaTa": "திருவாலந்துறை",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 90,
+"area": "Keelakalpundi",
+"areaTa": "கீழக்கல்பூண்டி",
+"shop": "Madura Maligai",
+"shopTa": "மதுரா மளிகை"
+},
+{
+"no": 91,
+"area": "Keelakalpundi",
+"areaTa": "கீழக்கல்பூண்டி",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 92,
+"area": "Keelakalpundi",
+"areaTa": "கீழக்கல்பூண்டி",
+"shop": "Shop 3",
+"shopTa": "கடை 3"
+},
+{
+"no": 93,
+"area": "Veluvadi",
+"areaTa": "வே லுவாடி",
+"shop": "Rajalakshmi Kadai",
+"shopTa": "ராஜலட்சுமி கடை"
+},
+{
+"no": 94,
+"area": "Veluvadi",
+"areaTa": "வே லுவாடி",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 95,
+"area": "Kariyanur",
+"areaTa": "கரியனூர்",
+"shop": "Venkatesh Maligai",
+"shopTa": "வெ ங்கடேஷ் மளிகை"
+},
+{
+"no": 96,
+"area": "Kariyanur",
+"areaTa": "கரியனூர்",
+"shop": "Mani Maligai",
+"shopTa": "மணி மளிகை"
+},
+{
+"no": 97,
+"area": "Kariyanur",
+"areaTa": "கரியனூர்",
+"shop": "Raja Maligai",
+"shopTa": "ராஜா மளிகை"
+},
+{
+"no": 98,
+"area": "Kariyanur",
+"areaTa": "கரியனூர்",
+"shop": "Alamarathu Kadai",
+"shopTa": "ஆலமரத்து கடை"
+},
+{
+"no": 99,
+"area": "Kugaiyur",
+"areaTa": "குகையூர்",
+"shop": "Paalkaarar",
+"shopTa": "பால்காரர்"
+},
+{
+"no": 100,
+"area": "Kugaiyur",
+"areaTa": "குகையூர்",
+"shop": "Gate Kadai",
+"shopTa": "கேட் கடை"
+},
+{
+"no": 101,
+"area": "Kugaiyur",
+"areaTa": "குகையூர்",
+"shop": "Kaai Kadai",
+"shopTa": "காய் கடை"
+},
+{
+"no": 102,
+"area": "Kaikallathur",
+"areaTa": "கைக்களத்தூர்",
+"shop": "Samir Maligai",
+"shopTa": "சமீர் மளிகை"
+},
+{
+"no": 103,
+"area": "Kaikallathur",
+"areaTa": "கைக்களத்தூர்",
+"shop": "Sambath Maligai",
+"shopTa": "சம்பத் மளிகை"
+},
+{
+"no": 104,
+"area": "Kaikallathur",
+"areaTa": "கைக்களத்தூர்",
+"shop": "SVT Maligai",
+"shopTa": "எஸ்விடி மளிகை"
+},
+{
+"no": 105,
+"area": "Iyanaar Palayam",
+"areaTa": "அய்யனார் பாளையம்",
+"shop": "Arul Jothi Maligai",
+"shopTa": "அருள் ஜோதி மளிகை"
+},
+{
+"no": 106,
+"area": "Iyanaar Palayam",
+"areaTa": "அய்யனார் பாளையம்",
+"shop": "Ull Kadai",
+"shopTa": "உள் கடை"
+},
+{
+"no": 107,
+"area": "Puliyankurichi",
+"areaTa": "புளியங்குறிச்சி",
+"shop": "Kutty Puli Maligai",
+"shopTa": "குட்டி புலி மளிகை"
+},
+{
+"no": 108,
+"area": "Puliyankurichi",
+"areaTa": "புளியங்குறிச்சி",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 109,
+"area": "Puliyankurichi",
+"areaTa": "புளியங்குறிச்சி",
+"shop": "Kanan Maligai",
+"shopTa": "கண்ணன் மளிகை"
+},
+{
+"no": 110,
+"area": "Pakkathapadi",
+"areaTa": "பக்கத்தப்பாடி",
+"shop": "Pandu Maligai",
+"shopTa": "பாண்டு மளிகை"
+},
+{
+"no": 111,
+"area": "Pakkathapadi",
+"areaTa": "பக்கத்தப்பாடி",
+"shop": "Kuthurakaran Kadai",
+"shopTa": "குத்தூர்காரன் கடை"
+},
+{
+"no": 112,
+"area": "Vellayur",
+"areaTa": "வெ ள்ளையூர்",
+"shop": "Alamarathu Kadai",
+"shopTa": "ஆலமரத்து கடை"
+},
+{
+"no": 113,
+"area": "Periyamapalayam",
+"areaTa": "பெரியமாபாளையம்",
+"shop": "Gajendran Maligai",
+"shopTa": "கஜேந்திரன் மளிகை"
+},
+{
+"no": 114,
+"area": "Periyamapalayam",
+"areaTa": "பெரியமாபாளையம்",
+"shop": "Vetri Vinayaga Maligai",
+"shopTa": "வெ ற்றி விநாயகா மளிகை"
+},
+{
+"no": 115,
+"area": "Periyamapalayam",
+"areaTa": "பெரியமாபாளையம்",
+"shop": "Bhai Kadai",
+"shopTa": "பாய் கடை"
+},
+{
+"no": 116,
+"area": "Venganoor",
+"areaTa": "வெ ங்கனூர்",
+"shop": "Saravana Maligai",
+"shopTa": "சரவணா மளிகை"
+},
+{
+"no": 117,
+"area": "Venganoor",
+"areaTa": "வெ ங்கனூர்",
+"shop": "Raj Maligai",
+"shopTa": "ராஜ் மளிகை"
+},
+{
+"no": 118,
+"area": "Venganoor",
+"areaTa": "வெ ங்கனூர்",
+"shop": "Pachiaman Maligai",
+"shopTa": "பச்சையம்மன் மளிகை"
+},
+{
+"no": 119,
+"area": "Venganoor",
+"areaTa": "வெ ங்கனூர்",
+"shop": "LIC Maligai",
+"shopTa": "எல்ஐசி மளிகை"
+},
+{
+"no": 120,
+"area": "Venganoor",
+"areaTa": "வெ ங்கனூர்",
+"shop": "SS Maligai",
+"shopTa": "எஸ்எஸ் மளிகை"
+},
+{
+"no": 121,
+"area": "Melapulliyur",
+"areaTa": "மேலப்புலியூர்",
+"shop": "Sakthi Maligai",
+"shopTa": "சக்தி மளிகை"
+},
+{
+"no": 122,
+"area": "Melapulliyur",
+"areaTa": "மேலப்புலியூர்",
+"shop": "Balaji Maligai",
+"shopTa": "பாலாஜி மளிகை"
+},
+{
+"no": 123,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 124,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 125,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Rengan Maligai",
+"shopTa": "ரெங்கன் மளிகை"
+},
+{
+"no": 126,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Murugan Maligai",
+"shopTa": "முருகன் மளிகை"
+},
+{
+"no": 127,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Ayyakanu Maligai",
+"shopTa": "ஐயாக்கண்ணு மளிகை"
+},
+{
+"no": 128,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Baskar Maligai",
+"shopTa": "பாஸ்கர் மளிகை"
+},
+{
+"no": 129,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Mill Karan Kadai",
+"shopTa": "மில் காரன் கடை"
+},
+{
+"no": 130,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "Krishnamoorty Maligai",
+"shopTa": "கிருஷ்ணமூர்த்தி மளிகை"
+},
+{
+"no": 131,
+"area": "Ladapuram",
+"areaTa": "லாடபுரம்",
+"shop": "AKS Maligai",
+"shopTa": "ஏகேஎஸ் மளிகை"
+},
+{
+"no": 132,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Santhosh Barani Maligai",
+"shopTa": "சந்தோஷ் பரணி மளிகை"
+},
+{
+"no": 133,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Gurusutha Maligai",
+"shopTa": "குருசுதா மளிகை"
+},
+{
+"no": 134,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Kanan Maligai",
+"shopTa": "கண்ணன் மளிகை"
+},
+{
+"no": 135,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Nagaiya Maligai",
+"shopTa": "நாகையா மளிகை"
+},
+{
+"no": 136,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Selvam Maligai",
+"shopTa": "செல்வம் மளிகை"
+},
+{
+"no": 137,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 138,
+"area": "Amapalayam",
+"areaTa": "அம்மாபாளையம்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 139,
+"area": "Kanavai",
+"areaTa": "கணவாய்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 140,
+"area": "Kanavai",
+"areaTa": "கணவாய்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 141,
+"area": "Kanavai",
+"areaTa": "கணவாய்",
+"shop": "Shop 3",
+"shopTa": "கடை 3"
+},
+{
+"no": 142,
+"area": "Kanavai",
+"areaTa": "கணவாய்",
+"shop": "Shop 4",
+"shopTa": "கடை 4"
+},
+{
+"no": 143,
+"area": "Echampathi",
+"areaTa": "ஈச்சம்பட்டி",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 144,
+"area": "Echampathi",
+"areaTa": "ஈச்சம்பட்டி",
+"shop": "Harish Maligai",
+"shopTa": "ஹரிஷ் மளிகை"
+},
+{
+"no": 145,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 146,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 147,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Kumar Maligai",
+"shopTa": "குமார் மளிகை"
+},
+{
+"no": 148,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Shop 3",
+"shopTa": "கடை 3"
+},
+{
+"no": 149,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Anitha Maligai",
+"shopTa": "அனிதா மளிகை"
+},
+{
+"no": 150,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Paneer Maligai",
+"shopTa": "பன்னீர் மளிகை"
+},
+{
+"no": 151,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Ananddh Maligai",
+"shopTa": "ஆனந்த் மளிகை"
+},
+{
+"no": 152,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Teppakulam Kadai",
+"shopTa": "தெப்பக்குளம் கடை"
+},
+{
+"no": 153,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Supermarket",
+"shopTa": "சூப்பர் மார்க்கெட்"
+},
+{
+"no": 154,
+"area": "Kurumbalur",
+"areaTa": "குரும்பலூர்",
+"shop": "Alamarathu Kadai",
+"shopTa": "ஆலமரத்து கடை"
+},
+{
+"no": 155,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "VNS Maligai",
+"shopTa": "விஎன்எஸ் மளிகை"
+},
+{
+"no": 156,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "Latha Priya Maligai",
+"shopTa": "லதா பிரியா மளிகை"
+},
+{
+"no": 157,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "Medical",
+"shopTa": "மெடிக்கல்"
+},
+{
+"no": 158,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "Medical Opp Kadai",
+"shopTa": "மெடிக்கல் எதிரில் கடை"
+},
+{
+"no": 159,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 160,
+"area": "Palayam",
+"areaTa": "பாளையம்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 161,
+"area": "Pudunaduvallur",
+"areaTa": "புதுநடுவலூர்",
+"shop": "Murugan Supermarket",
+"shopTa": "முருகன் சூப்பர் மார்க்கெட்"
+},
+{
+"no": 162,
+"area": "Pudunaduvallur",
+"areaTa": "புதுநடுவலூர்",
+"shop": "MDKR Maligai",
+"shopTa": "எம்டிகேஆர் மளிகை"
+},
+{
+"no": 163,
+"area": "Aranara Road",
+"areaTa": "அரணாரை ரோடு",
+"shop": "Muthu Maligai",
+"shopTa": "முத்து மளிகை"
+},
+{
+"no": 164,
+"area": "Aranara Road",
+"areaTa": "அரணாரை ரோடு",
+"shop": "Sotta Kadai",
+"shopTa": "சொட்ட கடை"
+},
+{
+"no": 165,
+"area": "Aranara Road",
+"areaTa": "அரணாரை ரோடு",
+"shop": "Amman Maligai",
+"shopTa": "அம்மன் மளிகை"
+},
+{
+"no": 166,
+"area": "Aranara Road",
+"areaTa": "அரணாரை ரோடு",
+"shop": "Dhanalakshmi Opp",
+"shopTa": "தனலட்சுமி எதிரில்"
+},
+{
+"no": 167,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Neeliaman Maligai",
+"shopTa": "நீலியம்மன் மளிகை"
+},
+{
+"no": 168,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Abi Maligai",
+"shopTa": "அபி மளிகை"
+},
+{
+"no": 169,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Valukan Kadai",
+"shopTa": "வழுக்கன் கடை"
+},
+{
+"no": 170,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Darshi Maligai",
+"shopTa": "தர்ஷி மளிகை"
+},
+{
+"no": 171,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Darshi Opp",
+"shopTa": "தர்ஷி எதிரில்"
+},
+{
+"no": 172,
+"area": "Alambathy Road",
+"areaTa": "ஆலம்பாடி ரோடு",
+"shop": "Akka Kadai",
+"shopTa": "அக்கா கடை"
+},
+{
+"no": 173,
+"area": "Perambalur",
+"areaTa": "பெரம்பலூர்",
+"shop": "Raja Supermarket",
+"shopTa": "ராஜா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 174,
+"area": "Perambalur",
+"areaTa": "பெரம்பலூர்",
+"shop": "Kumar Paal Panai",
+"shopTa": "குமார் பால் பண்ணை"
+},
+{
+"no": 175,
+"area": "Vadaku Madi Road",
+"areaTa": "வடக்கு மாடி ரோடு",
+"shop": "Aruvi Supermarket",
+"shopTa": "அருவி சூப்பர் மார்க்கெட்"
+},
+{
+"no": 176,
+"area": "Vadaku Madi Road",
+"areaTa": "வடக்கு மாடி ரோடு",
+"shop": "SSB Maligai",
+"shopTa": "எஸ்எஸ்பி மளிகை"
+},
+{
+"no": 177,
+"area": "Vadaku Madi Road",
+"areaTa": "வடக்கு மாடி ரோடு",
+"shop": "Nandhini Maligai",
+"shopTa": "நந்தினி மளிகை"
+},
+{
+"no": 178,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Anandha Supermarket",
+"shopTa": "ஆனந்தா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 179,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Sekar Maligai",
+"shopTa": "சேகர் மளிகை"
+},
+{
+"no": 180,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Shop 1",
+"shopTa": "கடை 1"
+},
+{
+"no": 181,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Raja Maligai",
+"shopTa": "ராஜா மளிகை"
+},
+{
+"no": 182,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Shairam Maligai",
+"shopTa": "சாய்ராம் மளிகை"
+},
+{
+"no": 183,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Krishna Maligai",
+"shopTa": "கிருஷ்ணா மளிகை"
+},
+{
+"no": 184,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Shop 2",
+"shopTa": "கடை 2"
+},
+{
+"no": 185,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Shop 3",
+"shopTa": "கடை 3"
+},
+{
+"no": 186,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Kananan Maligai",
+"shopTa": "கண்ணன் மளிகை"
+},
+{
+"no": 187,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Siva Maligai",
+"shopTa": "சிவா மளிகை"
+},
+{
+"no": 188,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Deva Maligai",
+"shopTa": "தேவா மளிகை"
+},
+{
+"no": 189,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Pattiamal Magal Kadai",
+"shopTa": "பட்டியம்மாள் மகள் கடை"
+},
+{
+"no": 190,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Thangam Maligai",
+"shopTa": "தங்கம் மளிகை"
+},
+{
+"no": 191,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Megana Maligai",
+"shopTa": "மேகனா மளிகை"
+},
+{
+"no": 192,
+"area": "Dooramangalam",
+"areaTa": "துறைமங்கலம்",
+"shop": "Shop 4",
+"shopTa": "கடை 4"
+},
+{
+"no": 193,
+"area": "4 Road",
+"areaTa": "நான்கு ரோடு",
+"shop": "Venkateshwara",
+"shopTa": "வெ ங்கடேஸ்வரா"
+},
+{
+"no": 194,
+"area": "Konneripalayam",
+"areaTa": "கொன்னே ரிபாளையம்",
+"shop": "Srinivasa Maligai",
+"shopTa": "ஸ்ரீனிவாசா மளிகை"
+},
+{
+"no": 195,
+"area": "Konneripalayam",
+"areaTa": "கொன்னே ரிபாளையம்",
+"shop": "Bypass Kadai",
+"shopTa": "பைபாஸ் கடை"
+},
+{
+"no": 196,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Babu's House",
+"shopTa": "பாபு வீடு"
+},
+{
+"no": 197,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Guna Maligai",
+"shopTa": "குணா மளிகை"
+},
+{
+"no": 198,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Ravi Maligai",
+"shopTa": "ரவி மளிகை"
+},
+{
+"no": 199,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Kumar Maligai",
+"shopTa": "குமார் மளிகை"
+},
+{
+"no": 200,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Chola Supermarket",
+"shopTa": "சோழா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 201,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Krishna Supermarket",
+"shopTa": "கிருஷ்ணா சூப்பர் மார்க்கெட்"
+},
+{
+"no": 202,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Iyyapan Hotel",
+"shopTa": "ஐயப்பன் ஹோட்டல்"
+},
+{
+"no": 203,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Venkateshwara Hotel",
+"shopTa": "வெ ங்கடேஸ்வரா ஹோட்டல்"
+},
+{
+"no": 204,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "EB Office Kadai",
+"shopTa": "ஈபி ஆபீஸ் கடை"
+},
+{
+"no": 205,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Sasi Kadai",
+"shopTa": "சசி கடை"
+},
+{
+"no": 206,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Bhai Kadai",
+"shopTa": "பாய் கடை"
+},
+{
+"no": 207,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Mathu Kadai",
+"shopTa": "மது கடை"
+},
+{
+"no": 208,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Joythi Kadai",
+"shopTa": "ஜோதி கடை"
+},
+{
+"no": 209,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Kerala Kadai",
+"shopTa": "கேரளா கடை"
+},
+{
+"no": 210,
+"area": "Poolambadi",
+"areaTa": "பூலாம்பாடி",
+"shop": "Karthi Kadai",
+"shopTa": "கார்த்தி கடை"
+}
+]

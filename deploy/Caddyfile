@@ -1,0 +1,9 @@
+# Caddy gets and renews free HTTPS certificates by itself. DOMAIN_WEB / DOMAIN_API come from .env.
+{$DOMAIN_WEB} {
+	encode gzip
+	reverse_proxy web:3000
+}
+{$DOMAIN_API} {
+	encode gzip
+	reverse_proxy api:4000
+}

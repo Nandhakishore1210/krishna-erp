@@ -1,0 +1,43 @@
+# Copy .env.example -> .env and set every value. Nothing here has a default secret.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: fooderp
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${PG_SUPERUSER_PASSWORD:?set in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U postgres -d fooderp"], interval: 5s, retries: 10 }
+    # no published port: only the API reaches the database
+  migrate:
+    build: { context: ., dockerfile: api/Dockerfile }
+    command: ["node", "dist/scripts/migrate.js"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://postgres:${PG_SUPERUSER_PASSWORD}@db:5432/fooderp
+      ERP_APP_PASSWORD: ${ERP_APP_PASSWORD:?set in .env}
+    depends_on: { db: { condition: service_healthy } }
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment:
+      DATABASE_URL: postgres://erp_app:${ERP_APP_PASSWORD}@db:5432/fooderp
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?set in .env}
+      CORS_ORIGINS: ${PUBLIC_WEB_URL:?set in .env}
+      NODE_ENV: production
+      FEATURE_WHATSAPP: ${FEATURE_WHATSAPP:-false}
+    expose: ["4000"]                    # reached only through Caddy
+    depends_on: { migrate: { condition: service_completed_successfully } }
+    restart: unless-stopped
+  web:
+    build: { context: ., dockerfile: web/Dockerfile, args: { NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL:?set in .env}", NEXT_PUBLIC_FEATURE_WHATSAPP: "${WHATSAPP_FEATURE_WEB:-false}" } }
+    expose: ["3000"]
+    restart: unless-stopped
+  caddy:
+    image: caddy:2
+    ports: ["80:80", "443:443"]
+    environment:
+      DOMAIN_WEB: ${DOMAIN_WEB:?set in .env}
+      DOMAIN_API: ${DOMAIN_API:?set in .env}
+    volumes: ["./deploy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddy_data:/data", "caddy_config:/config"]
+    depends_on: [web, api]
+    restart: unless-stopped
+volumes: { pgdata: {}, caddy_data: {}, caddy_config: {} }

@@ -1,0 +1,13 @@
+**/node_modules
+**/.next
+**/dist
+**/.devdb
+**/.devdb-secrets.json
+**/.env
+**/.env.*
+!**/.env.example
+**/*.log
+**/backups
+api/.staff-passwords.txt
+.git
+*.pdf

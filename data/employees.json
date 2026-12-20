@@ -1,0 +1,22 @@
+[
+  { "name": "Neelraj",               "phone": "9751070959", "designation": "Manager",     "payType": "MONTHLY", "monthlySalary": "21000" },
+  { "name": "Rajsekar",              "phone": "7358236069", "designation": "Staff",       "payType": "MONTHLY", "monthlySalary": "21000" },
+  { "name": "Sundar",                "phone": "9345024654", "designation": "Driver",      "payType": "MONTHLY", "monthlySalary": "18000" },
+  { "name": "Velmurugan",            "phone": "6383836377", "designation": "Driver",      "payType": "MONTHLY", "monthlySalary": "27000" },
+  { "name": "Manoj",                 "phone": "6380482262", "designation": "Driver",      "payType": "MONTHLY", "monthlySalary": "18000" },
+  { "name": "Suresh",                "phone": "8015444068", "designation": "Driver",      "payType": "MONTHLY", "monthlySalary": "18000" },
+  { "name": "Saranya",               "phone": null,         "designation": "Sub manager", "payType": "MONTHLY", "monthlySalary": "10500" },
+  { "name": "Illayaraja",            "phone": "9360251744", "designation": "Staff",       "payType": "MONTHLY", "monthlySalary": "15000" },
+  { "name": "Palaniyamal",           "phone": "8122865023", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Chandra",               "phone": "7708276603", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Malathi",               "phone": "8825991931", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Sathya",                "phone": "8838928801", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Pachiayamal",           "phone": "8148282856", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Pounamal",              "phone": "9382079882", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Kirubakaran Sangeetha", "phone": "8637422296", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Shanthi",               "phone": "7397548520", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Kalaiarasi",            "phone": "9677780822", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Sathish Sangeetha",     "phone": "8754612800", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Valarmathi",            "phone": "9626270718", "designation": "Staff",       "payType": "DAILY" },
+  { "name": "Megala",                "phone": "9087250826", "designation": "Staff",       "payType": "DAILY" }
+]
