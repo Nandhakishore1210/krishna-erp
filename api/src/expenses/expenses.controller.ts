@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Db, Ctx } from '../db/db.service';
-import { Perm, Roles } from '../auth/guards';
+import { Perm, Roles, hasPerm } from '../auth/guards';
 import { ZodPipe, z, uuid, text, isoDate, posMoney } from '../common/zod';
 import { audit } from '../common/audit';
 
@@ -134,6 +134,62 @@ export class ExpensesController {
       await c.query('UPDATE expenses SET voided_at=now(), voided_by=$2, void_reason=$3 WHERE id=$1', [id, ctx.userId, b.reason]);
       await audit(c, ctx, 'VOID', 'expenses', id, null, { reason: b.reason });
       return { id };
+    });
+  }
+
+  /** One call for the whole business position (spec section 3). Every number is computed from the ledgers; nothing is stored or typed in.
+   *  The money-and-profit block is only returned to users who may see profit reports. */
+  @Get('reports/dashboard')
+  dashboard(@Req() req: any) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const one = async (sql: string, p: any[] = []) => (await c.query(sql, p)).rows[0];
+      const all = async (sql: string, p: any[] = []) => (await c.query(sql, p)).rows;
+      const d = (await one(`SELECT biz_today()::text AS today, (biz_today()-1)::text AS yesterday, (biz_today()-6)::text AS week, date_trunc('month', biz_today())::date::text AS month`));
+      const IND = `(i.invoice_date AT TIME ZONE 'Asia/Kolkata')::date`;
+      const sale = async (from: string, to: string) => (await one(`SELECT COALESCE(SUM(grand_total),0)::numeric(14,2)::text AS total, count(*)::int AS invoices FROM invoices i WHERE i.status='POSTED' AND ${IND} BETWEEN $1 AND $2`, [from, to]));
+      const sales = {
+        today: await sale(d.today, d.today), yesterday: await sale(d.yesterday, d.yesterday), week: await sale(d.week, d.today), month: await sale(d.month, d.today),
+        allTime: await one(`SELECT COALESCE(SUM(grand_total),0)::numeric(14,2)::text AS total, count(*)::int AS invoices FROM invoices WHERE status='POSTED'`),
+        monthCreditNotes: (await one(`SELECT COALESCE(SUM(amount),0)::numeric(14,2)::text v FROM customer_payments WHERE mode='CREDIT_NOTE' AND status='POSTED' AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`, [d.month, d.today])).v,
+        monthDiscounts: (await one(`SELECT COALESCE(SUM(GREATEST(l.list_price - l.sold_price,0) * l.qty_entered),0)::numeric(14,2)::text v FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.status='POSTED' AND ${IND} BETWEEN $1 AND $2`, [d.month, d.today])).v,
+        creditToday: (await one(`SELECT COALESCE(SUM(grand_total - paid_amount),0)::numeric(14,2)::text v FROM invoices i WHERE i.status='POSTED' AND ${IND} = $1`, [d.today])).v,
+        collectedToday: await all(`SELECT mode, COALESCE(SUM(amount),0)::numeric(14,2)::text AS amount FROM customer_payments WHERE status='POSTED' AND mode IN ('CASH','UPI','BANK') AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date = $1 GROUP BY mode`, [d.today]),
+        collectedMonth: await all(`SELECT mode, COALESCE(SUM(amount),0)::numeric(14,2)::text AS amount FROM customer_payments WHERE status='POSTED' AND mode IN ('CASH','UPI','BANK') AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2 GROUP BY mode`, [d.month, d.today]),
+        pendingCustomers: (await one(`SELECT COALESCE(SUM(outstanding) FILTER (WHERE outstanding>0),0)::numeric(14,2)::text AS total, count(*) FILTER (WHERE outstanding>0)::int AS n FROM v_customer_outstanding`)),
+      };
+      const stockRows = await all(
+        `SELECT l.name AS location, l.type::text AS location_type, ar.name AS area, i.id AS item_id, i.name AS item, i.kind::text AS kind, i.base_unit AS unit, i.min_stock::text AS min_stock, SUM(b.qty)::text AS qty
+         FROM stock_balances b JOIN items i ON i.id=b.item_id JOIN locations l ON l.id=b.location_id LEFT JOIN areas ar ON ar.id=l.area_id WHERE b.qty > 0
+         GROUP BY l.name, l.type, ar.name, i.id, i.name, i.kind, i.base_unit, i.min_stock ORDER BY i.name, l.name`);
+      const production = {
+        batches: await all(`SELECT i.name AS item, SUM(p.actual_output)::text AS output, SUM(p.wastage_qty)::text AS wastage, SUM(p.total_cost)::numeric(14,2)::text AS cost, count(*)::int AS n FROM production_batches p JOIN items i ON i.id=p.output_item_id WHERE p.status='POSTED' AND p.production_date=$1 GROUP BY i.name ORDER BY i.name`, [d.today]),
+        consumed: await all(`SELECT i.name AS item, pc.kind, i.base_unit AS unit, SUM(pc.actual_qty)::text AS qty FROM production_consumption pc JOIN production_batches p ON p.id=pc.production_id JOIN items i ON i.id=pc.item_id WHERE p.status='POSTED' AND p.production_date=$1 GROUP BY i.name, pc.kind, i.base_unit ORDER BY pc.kind, i.name`, [d.today]),
+        monthCost: (await one(`SELECT COALESCE(SUM(total_cost),0)::numeric(14,2)::text v FROM production_batches WHERE status='POSTED' AND production_date BETWEEN $1 AND $2`, [d.month, d.today])).v,
+      };
+      const outstanding = {
+        overdue: await one(`SELECT count(*)::int AS n, COALESCE(SUM(outstanding),0)::numeric(14,2)::text AS amount FROM v_customer_outstanding WHERE outstanding>0 AND oldest_unpaid_at < now() - interval '30 days'`),
+        longPending: await one(`SELECT count(*)::int AS n, COALESCE(SUM(outstanding),0)::numeric(14,2)::text AS amount FROM v_customer_outstanding WHERE outstanding>0 AND oldest_unpaid_at < now() - interval '60 days'`),
+        vendors: (await one(`SELECT COALESCE(SUM(bal) FILTER (WHERE bal>0),0)::numeric(14,2)::text AS v FROM (SELECT SUM(credit-debit) AS bal FROM party_ledger WHERE party_type='VENDOR' GROUP BY party_id) x`)).v,
+      };
+      const drivers = {
+        total: (await one(`SELECT count(*)::int n FROM users WHERE role='DRIVER'`)).n, active: (await one(`SELECT count(*)::int n FROM users WHERE role='DRIVER' AND is_active`)).n,
+        trips: await all(`SELECT status::text AS status, count(*)::int AS n FROM trips WHERE trip_date=$1 GROUP BY status`, [d.today]),
+        onTrip: (await one(`SELECT count(DISTINCT driver_id)::int n FROM trips WHERE trip_date=$1 AND status IN ('STARTED','IN_PROGRESS')`, [d.today])).n,
+        pendingReconciliation: (await one(`SELECT count(DISTINCT t.id)::int n FROM trips t JOIN v_trip_reconciliation r ON r.trip_id=t.id WHERE t.status NOT IN ('COMPLETED','CANCELLED') AND t.trip_date <= $1 AND r.closing > 0`, [d.today])).n,
+        today: await all(
+          `SELECT u.name AS driver,
+                  COALESCE((SELECT SUM(grand_total) FROM invoices i WHERE i.driver_id=u.id AND i.status='POSTED' AND ${IND}=$1),0)::numeric(14,2)::text AS sales,
+                  COALESCE((SELECT SUM(amount) FROM customer_payments p WHERE p.collected_by=u.id AND p.status='POSTED' AND p.mode IN ('CASH','UPI','BANK') AND (p.paid_at AT TIME ZONE 'Asia/Kolkata')::date=$1),0)::numeric(14,2)::text AS collected,
+                  (SELECT count(*)::int FROM trips t WHERE t.driver_id=u.id AND t.trip_date=$1 AND t.status<>'CANCELLED') AS trips
+           FROM users u WHERE u.role='DRIVER' AND u.is_active ORDER BY u.name`, [d.today]),
+      };
+      const out: any = { asOf: d.today, month: d.month, sales, stockRows, production, outstanding, drivers };
+      if (hasPerm(ctx, 'reports.view')) {
+        const p: any = await this.pnl(req, d.month, d.today);
+        out.financial = { ...p, manufacturingCost: production.monthCost };
+      }
+      return out;
     });
   }
 

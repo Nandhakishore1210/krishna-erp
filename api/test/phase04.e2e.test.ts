@@ -206,3 +206,35 @@ describe('Rice stock report and per-area minimum stock', () => {
     expect((await api().get('/stock/area-minimums').set(as(t.admin))).body.find((x: any) => x.location_id === loc.id && x.item_id === item.id)).toBeUndefined();
   });
 });
+
+describe('Admin dashboard', () => {
+  it('is computed from the books, hides profit from managers without reports.view, and is closed to drivers', async () => {
+    const a = (await api().get('/reports/dashboard').set(as(t.admin))).body;
+    const dbToday = (await q(`SELECT COALESCE(SUM(grand_total),0)::numeric(14,2)::text s FROM invoices WHERE status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date = biz_today()`))[0].s;
+    expect(a.sales.today.total).toBe(dbToday);
+    const dbPending = (await q(`SELECT COALESCE(SUM(outstanding) FILTER (WHERE outstanding>0),0)::numeric(14,2)::text s FROM v_customer_outstanding`))[0].s;
+    expect(a.sales.pendingCustomers.total).toBe(dbPending);
+    for (const k of ['sales', 'stockRows', 'production', 'outstanding', 'drivers', 'financial']) expect(a).toHaveProperty(k);
+    expect(a.financial.netProfit).toBeDefined(); expect(a.drivers.total).toBeGreaterThan(0);
+    expect(a.stockRows.every((r: any) => Number(r.qty) > 0)).toBe(true);
+    const mgrId = (await q(`SELECT id FROM users WHERE role='MANAGER' LIMIT 1`))[0].id;   // take reports.view away for the check, then give it back
+    const held = await q(`SELECT permission_code FROM user_permissions WHERE user_id=$1 AND permission_code='reports.view'`, [mgrId]);
+    if (held.length) await q(`DELETE FROM user_permissions WHERE user_id=$1 AND permission_code='reports.view'`, [mgrId]);
+    const m = (await api().get('/reports/dashboard').set(as(t.mgr))).body;
+    expect(m.financial).toBeUndefined(); expect(m.sales).toBeDefined();
+    if (held.length) await q(`INSERT INTO user_permissions (user_id, permission_code) SELECT $1,'reports.view'`, [mgrId]);
+    expect((await api().get('/reports/dashboard').set(as(t.drv))).status).toBe(403);
+  });
+});
+
+describe('Profitability reports', () => {
+  it('product, area and type reports add up to the same revenue and cost, and are admin only', async () => {
+    const to = (await q(`SELECT biz_today()::text d`))[0].d, from = (await q(`SELECT (biz_today() - 365)::text d`))[0].d;
+    const get = async (ty: string) => (await api().get(`/reports/export?type=${ty}&from=${from}&to=${to}`).set(as(t.admin))).body;
+    const [p, a, k] = [await get('profit_product'), await get('profit_area'), await get('profit_kind')];
+    for (const r of [p, a, k]) { expect(r.totals.revenue).toBe(p.totals.revenue); expect(r.totals.cogs).toBe(p.totals.cogs); expect(Number(r.totals.profit)).toBeCloseTo(Number(r.totals.revenue) - Number(r.totals.cogs), 2); }
+    const dbRev = (await q(`SELECT COALESCE(SUM(l.line_total / (1 + l.gst_rate/100)),0)::numeric(14,2)::text s FROM invoice_lines l JOIN invoices i ON i.id=l.invoice_id WHERE i.status='POSTED' AND (i.invoice_date AT TIME ZONE 'Asia/Kolkata')::date BETWEEN $1 AND $2`, [from, to]))[0].s;
+    expect(Number(p.totals.revenue)).toBeCloseTo(Number(dbRev), 1);
+    expect((await api().get(`/reports/export?type=profit_product&from=${from}&to=${to}`).set(as(t.mgr))).status).toBe(403);
+  });
+});
