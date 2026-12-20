@@ -98,6 +98,21 @@ describe('phase 1: masters, stock ledger, purchases, transfers', () => {
     const v = await api().post('/vehicles').set(as(admin)).send({ regNo: 'tn99zz0001', vehicleType: 'Jeeto' });
     expect(v.body.location_id).toBeDefined(); ids.vehicle = v.body.location_id;
   });
+  it('edits and removes a vehicle, and charges petrol to it', async () => {
+    const v = (await api().post('/vehicles').set(as(admin)).send({ regNo: 'TN11AA0001', vehicleType: 'Supro' })).body;
+    expect((await api().post('/vehicles').set(as(admin)).send({ regNo: 'TN11AA0002', vehicleType: 'Tempo' })).status).toBe(400);
+    const e = await api().patch(`/vehicles/${v.id}`).set(as(admin)).send({ vehicleType: 'Ashok Leyland', description: 'blue' });
+    expect(e.body.vehicle_type).toBe('Ashok Leyland');
+    expect((await api().get('/locations').set(as(admin))).body.find((l: any) => l.id === v.location_id).name).toBe('Ashok Leyland TN11AA0001');
+    const cat = (await api().get('/expense-categories').set(as(admin))).body.find((c: any) => c.name === 'Fuel');
+    const today = (await api().get('/vehicles').set(as(admin)), new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10));
+    const x = await api().post('/expenses').set(as(admin)).send({ vehicleId: v.id, categoryId: cat.id, expenseDate: today, amount: '1500', mode: 'CASH' });
+    expect(x.status).toBe(201);
+    const list = (await api().get(`/expenses?from=${today}&to=${today}&vehicleId=${v.id}`).set(as(admin))).body;
+    expect(list.rows).toHaveLength(1); expect(list.rows[0].vehicle).toBe('TN11AA0001'); expect(list.total).toBe('1500.00');
+    expect((await api().patch(`/vehicles/${v.id}`).set(as(admin)).send({ isActive: false })).body.is_active).toBe(false);
+    expect((await api().get('/locations').set(as(admin))).body.find((l: any) => l.id === v.location_id).is_active).toBe(false);
+  });
   it('rejects loose pack for an item that does not allow it', async () => {
     const it = await api().post('/items').set(as(admin)).send({ name: 'No Loose', kind: 'FINISHED', baseUnit: 'kg' });
     expect((await api().post(`/items/${it.body.id}/packs`).set(as(admin)).send({ name: 'Loose', conversionQty: '1', isLoose: true })).status).toBe(400);

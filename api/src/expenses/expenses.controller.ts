@@ -6,7 +6,7 @@ import { ZodPipe, z, uuid, text, isoDate, posMoney } from '../common/zod';
 import { audit } from '../common/audit';
 
 const DEFAULT_CATEGORIES = ['Fuel', 'Vehicle maintenance', 'Electricity', 'Water', 'Rent', 'Gas / fuel for factory', 'Machine repair & spares', 'Repairs & maintenance', 'Raw material (cash purchase)', 'Packaging & printing', 'Factory supplies', 'Loading / unloading labour', 'Transport & freight', 'Phone & internet', 'Licences & taxes', 'Food & tea', 'Miscellaneous'];
-const expenseSchema = z.object({ clientTxnId: uuid.optional(), expenseDate: isoDate, categoryId: uuid, amount: posMoney, mode: z.enum(['CASH', 'UPI', 'BANK']), payee: z.string().max(80).optional(), note: z.string().max(200).optional(), tripId: uuid.optional() }).strict();
+const expenseSchema = z.object({ clientTxnId: uuid.optional(), expenseDate: isoDate, categoryId: uuid, amount: posMoney, mode: z.enum(['CASH', 'UPI', 'BANK']), payee: z.string().max(80).optional(), note: z.string().max(200).optional(), tripId: uuid.optional(), vehicleId: uuid.optional() }).strict();
 const reasonSchema = z.object({ reason: text(200) }).strict();
 const range = (from?: string, to?: string) => {
   for (const d of [from, to]) if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) throw new BadRequestException('from and to must be YYYY-MM-DD');
@@ -39,15 +39,16 @@ export class ExpensesController {
   }
 
   @Perm('expenses.manage') @Get('expenses')
-  list(@Req() req: any, @Query('from') from?: string, @Query('to') to?: string, @Query('categoryId') categoryId?: string) {
+  list(@Req() req: any, @Query('from') from?: string, @Query('to') to?: string, @Query('categoryId') categoryId?: string, @Query('vehicleId') vehicleId?: string) {
     const [f, t] = range(from, to);
+    if (vehicleId && !/^[0-9a-f-]{36}$/i.test(vehicleId)) throw new BadRequestException('Invalid vehicleId');
     if (categoryId && !/^[0-9a-f-]{36}$/i.test(categoryId)) throw new BadRequestException('Invalid categoryId');
     return this.db.tx(req.ctx, async c => {
       const rows = (await c.query(
-        `SELECT x.id, x.expense_date::text, k.name AS category, x.amount::text, x.mode, x.payee, x.note, u.name AS recorded_by, x.voided_at, x.void_reason
-         FROM expenses x JOIN expense_categories k ON k.id=x.category_id LEFT JOIN users u ON u.id=x.created_by
-         WHERE x.expense_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR x.category_id=$3) ORDER BY x.expense_date DESC, x.created_at DESC LIMIT 500`, [f, t, categoryId ?? null])).rows;
-      const total = (await c.query(`SELECT COALESCE(SUM(amount),0)::numeric(14,2)::text t FROM expenses WHERE voided_at IS NULL AND expense_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR category_id=$3)`, [f, t, categoryId ?? null])).rows[0].t;
+        `SELECT x.id, x.expense_date::text, k.name AS category, x.amount::text, x.mode, x.payee, x.note, u.name AS recorded_by, x.voided_at, x.void_reason, v.reg_no AS vehicle
+         FROM expenses x JOIN expense_categories k ON k.id=x.category_id LEFT JOIN users u ON u.id=x.created_by LEFT JOIN vehicles v ON v.id=x.vehicle_id
+         WHERE x.expense_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR x.category_id=$3) AND ($4::uuid IS NULL OR x.vehicle_id=$4) ORDER BY x.expense_date DESC, x.created_at DESC LIMIT 500`, [f, t, categoryId ?? null, vehicleId ?? null])).rows;
+      const total = (await c.query(`SELECT COALESCE(SUM(amount),0)::numeric(14,2)::text t FROM expenses WHERE voided_at IS NULL AND expense_date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR category_id=$3) AND ($4::uuid IS NULL OR vehicle_id=$4)`, [f, t, categoryId ?? null, vehicleId ?? null])).rows[0].t;
       return { rows, total };
     });
   }
@@ -59,10 +60,11 @@ export class ExpensesController {
       if (b.expenseDate > t) throw new BadRequestException('Expense date cannot be in the future');
       if (ctx.role !== 'ADMIN' && (Date.parse(t) - Date.parse(b.expenseDate)) / 864e5 > 7) throw new ForbiddenException('Managers can record expenses up to 7 days back; ask the admin for older ones');
       if (!(await c.query('SELECT 1 FROM expense_categories WHERE id=$1 AND is_active', [b.categoryId])).rowCount) throw new BadRequestException('Unknown category');
+      if (b.vehicleId && !(await c.query('SELECT 1 FROM vehicles WHERE id=$1', [b.vehicleId])).rowCount) throw new BadRequestException('Unknown vehicle');
       const txn = b.clientTxnId ?? randomUUID();
       const r = (await c.query(
-        `INSERT INTO expenses (business_id,client_txn_id,expense_date,category_id,amount,mode,payee,note,trip_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (business_id, client_txn_id) DO NOTHING RETURNING id`, [ctx.businessId, txn, b.expenseDate, b.categoryId, b.amount, b.mode, b.payee ?? null, b.note ?? null, b.tripId ?? null, ctx.userId])).rows[0];
+        `INSERT INTO expenses (business_id,client_txn_id,expense_date,category_id,amount,mode,payee,note,trip_id,vehicle_id,created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         ON CONFLICT (business_id, client_txn_id) DO NOTHING RETURNING id`, [ctx.businessId, txn, b.expenseDate, b.categoryId, b.amount, b.mode, b.payee ?? null, b.note ?? null, b.tripId ?? null, b.vehicleId ?? null, ctx.userId])).rows[0];
       if (!r) return { id: (await c.query('SELECT id FROM expenses WHERE client_txn_id=$1', [txn])).rows[0].id, duplicate: true };
       await audit(c, ctx, 'CREATE', 'expenses', r.id, null, { amount: b.amount, category: b.categoryId, date: b.expenseDate });
       return { id: r.id };

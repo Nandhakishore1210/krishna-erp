@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, ConflictException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req } from '@nestjs/common';
 import { Db, Ctx } from '../db/db.service';
 import { Perm, Roles, hasPerm } from '../auth/guards';
 import { ZodPipe, z, text, uuid, nonNegMoney, posQty, isoDate } from '../common/zod';
@@ -20,6 +20,7 @@ const packPatch = z.object({ name: text(80), sku: z.string().max(40), barcode: z
 const nameOnly = z.object({ name: text(100) });
 export const VEHICLE_TYPES = ['Jeeto', 'Jeeto (Strong)', 'Ashok Leyland', 'Supro'] as const;
 const vehicleSchema = z.object({ regNo: text(20), vehicleType: z.enum(VEHICLE_TYPES), description: z.string().max(200).optional() });
+const vehiclePatch = z.object({ regNo: text(20), vehicleType: z.enum(VEHICLE_TYPES), description: z.string().max(200).nullable(), isActive: z.boolean() }).partial().strict();
 const locationSchema = z.object({ name: text(100), type: z.enum(['WAREHOUSE', 'FACTORY', 'DEPOT', 'IN_TRANSIT', 'DAMAGED', 'EXPIRED', 'INSPECTION', 'WASTAGE']), areaId: uuid.optional() });
 
 const colMap: Record<string, string> = { name: 'name', kind: 'kind', baseUnit: 'base_unit', hsnCode: 'hsn_code', gstRate: 'gst_rate', allowLoose: 'allow_loose',
@@ -147,6 +148,26 @@ export class MastersController {
       const l = (await c.query(`INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,$2,'VEHICLE',$3) RETURNING id`, [ctx.businessId, `${b.vehicleType} ${v.reg_no}`, v.id])).rows[0];
       await audit(c, ctx, 'CREATE', 'vehicles', v.id, null, v);
       return { ...v, location_id: l.id };
+    });
+  }
+
+  /** Edit a vehicle, or retire it (isActive=false). Vehicles are never deleted: trips, stock and expenses refer to them. */
+  @Perm('masters.manage') @Patch('vehicles/:id')
+  editVehicle(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vehiclePatch)) b: z.infer<typeof vehiclePatch>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const old = (await c.query('SELECT * FROM vehicles WHERE id=$1 FOR UPDATE', [id])).rows[0]; if (!old) throw new NotFoundException('Vehicle not found');
+      const loc = (await c.query(`SELECT id FROM locations WHERE vehicle_id=$1 FOR UPDATE`, [id])).rows[0];
+      if (b.isActive === false && old.is_active) {
+        if (loc && (await c.query('SELECT 1 FROM stock_balances WHERE location_id=$1 AND qty>0 LIMIT 1', [loc.id])).rowCount) throw new ConflictException('This vehicle still has stock on it. Unload it before removing the vehicle.');
+        if (loc && (await c.query(`SELECT 1 FROM trips WHERE vehicle_location_id=$1 AND status NOT IN ('COMPLETED','CANCELLED') LIMIT 1`, [loc.id])).rowCount) throw new ConflictException('This vehicle is on an open trip. Finish or cancel the trip first.');
+      }
+      const v = (await c.query(
+        'UPDATE vehicles SET reg_no=$2, vehicle_type=$3, description=$4, is_active=$5 WHERE id=$1 RETURNING *',
+        [id, b.regNo !== undefined ? b.regNo.toUpperCase() : old.reg_no, b.vehicleType ?? old.vehicle_type, b.description !== undefined ? b.description : old.description, b.isActive ?? old.is_active])).rows[0];
+      if (loc) await c.query('UPDATE locations SET name=$2, is_active=$3 WHERE id=$1', [loc.id, `${v.vehicle_type ?? 'Vehicle'} ${v.reg_no}`, v.is_active]);
+      await audit(c, ctx, 'UPDATE', 'vehicles', id, old, v);
+      return { ...v, location_id: loc?.id ?? null };
     });
   }
 }

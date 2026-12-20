@@ -25,8 +25,8 @@ export default function Expenses() {
       <div><label>Note</label><input value={f.note} maxLength={200} onChange={e => setF({ ...f, note: e.target.value })} /></div></div><button>Record expense</button></form>
       <div className="row" style={{ marginTop: 8 }}><input placeholder="New category" value={newCat} onChange={e => setNewCat(e.target.value)} /><button className="ghost" onClick={addCat}>Add category</button></div></div>
     <div className="card"><div className="row"><div><label>From</label><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></div><div><label>To</label><input type="date" value={to} onChange={e => setTo(e.target.value)} /></div></div>
-      <table><thead><tr><th>Date</th><th>Category</th><th>Paid to</th><th>Note</th><th>Mode</th><th className="n">Amount</th><th>By</th><th></th></tr></thead><tbody>
-        {data.rows.map(r => <tr key={r.id} style={r.voided_at ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><td>{r.expense_date}</td><td>{r.category}</td><td>{r.payee ?? ''}</td><td>{r.note ?? ''}</td><td>{r.mode}</td><td className="n">{inr(r.amount)}</td><td>{r.recorded_by}</td><td>{!r.voided_at && <button className="ghost" onClick={() => voidIt(r.id)}>Void</button>}</td></tr>)}
-        {!data.rows.length && <tr><td colSpan={8} style={{ color: '#667085' }}>No expenses in this period.</td></tr>}</tbody>
-        <tfoot><tr><td colSpan={5}><b>Total</b></td><td className="n"><b>{inr(data.total)}</b></td><td colSpan={2}></td></tr></tfoot></table></div></>);
+      <table><thead><tr><th>Date</th><th>Category</th><th>Vehicle</th><th>Paid to</th><th>Note</th><th>Mode</th><th className="n">Amount</th><th>By</th><th></th></tr></thead><tbody>
+        {data.rows.map(r => <tr key={r.id} style={r.voided_at ? { opacity: 0.5, textDecoration: 'line-through' } : undefined}><td>{r.expense_date}</td><td>{r.category}</td><td>{r.vehicle ?? ''}</td><td>{r.payee ?? ''}</td><td>{r.note ?? ''}</td><td>{r.mode}</td><td className="n">{inr(r.amount)}</td><td>{r.recorded_by}</td><td>{!r.voided_at && <button className="ghost" onClick={() => voidIt(r.id)}>Void</button>}</td></tr>)}
+        {!data.rows.length && <tr><td colSpan={9} style={{ color: '#667085' }}>No expenses in this period.</td></tr>}</tbody>
+        <tfoot><tr><td colSpan={6}><b>Total</b></td><td className="n"><b>{inr(data.total)}</b></td><td colSpan={2}></td></tr></tfoot></table></div></>);
 }
