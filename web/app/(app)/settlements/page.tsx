@@ -32,6 +32,11 @@ export default function Settlements() {
         <p>Cash collected: <b>{inr(exp.expected.cash)}</b> · UPI: {inr(exp.expected.upi)} · Bank: {inr(exp.expected.bank)} · {exp.expected.receipts} receipt(s)</p>
         <table><thead><tr><th>Receipt</th><th>Customer</th><th>Mode</th><th className="n">Amount</th></tr></thead><tbody>{exp.receipts.map((r: any) => <tr key={r.receipt_no}><td>{r.receipt_no}</td><td>{r.customer}</td><td>{r.mode}</td><td className="n">{inr(r.amount)}</td></tr>)}
           {!exp.receipts.length && <tr><td colSpan={4} style={{ color: '#667085' }}>No receipts on this day.</td></tr>}</tbody></table>
+        {exp.driverCount && <div className="card" style={{ background: '#f7f8fb' }}><b>Driver's own cash count: {inr(exp.driverCount.counted_total)}</b>{' '}<span className={Number(exp.driverCount.difference) < 0 ? 'low' : ''}>({Number(exp.driverCount.difference) === 0 ? 'matches expected' : Number(exp.driverCount.difference) < 0 ? `short ${inr(-Number(exp.driverCount.difference))}` : `excess ${inr(exp.driverCount.difference)}`})</span>
+          <div style={{ color: '#667085' }}>{Object.entries(exp.driverCount.denominations as Record<string, number>).sort((x, y) => Number(y[0]) - Number(x[0])).map(([d, n]) => `₹${d} × ${n}`).join(' · ')}</div>
+          {exp.driverCount.notes && <div>Driver's note: {exp.driverCount.notes}</div>}
+          {!exp.settlement && <button type="button" className="ghost" onClick={() => setHanded(String(Number(exp.driverCount.counted_total)))}>Use this as cash handed over</button>}</div>}
+        {!exp.driverCount && !exp.settlement && <p style={{ color: '#667085' }}>The driver has not submitted a cash count for this day yet.</p>}
         {exp.settlement ? <p className="okmsg">Already settled: handed {inr(exp.settlement.cash_handed)}, difference {inr(exp.settlement.difference)}.</p> :
           <form onSubmit={save} style={{ marginTop: 12 }}><div className="row"><div><label>Cash handed over ₹</label><input inputMode="decimal" value={handed} onChange={e => setHanded(e.target.value)} required /></div>
             <div><label>Note {diff !== null && diff !== 0 ? '(required: explain the difference)' : ''}</label><input value={notes} onChange={e => setNotes(e.target.value)} required={diff !== null && diff !== 0} /></div></div>

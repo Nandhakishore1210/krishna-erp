@@ -1,10 +1,61 @@
 [
-  { "name": "Neelraj",     "phone": "9751070959", "role": "MANAGER", "title": "Manager",
-    "permissions": ["stock.transfer", "purchase.manage", "customers.manage", "trips.manage", "sales.bill", "payments.collect", "attendance.manage", "expenses.manage"] },
-  { "name": "Saranya",     "phone": "9876543210", "role": "MANAGER", "title": "Sub manager",
-    "permissions": ["customers.manage", "sales.bill", "payments.collect", "attendance.manage", "expenses.manage"] },
-  { "name": "Suresh",      "phone": "8015444068", "role": "DRIVER", "title": "Driver", "permissions": [] },
-  { "name": "Velmurugan",  "phone": "6383836377", "role": "DRIVER", "title": "Driver", "permissions": [] },
-  { "name": "Manoj",       "phone": "6380482262", "role": "DRIVER", "title": "Driver", "permissions": [] },
-  { "name": "Sundar",      "phone": "9345024654", "role": "DRIVER", "title": "Driver", "permissions": [] }
+  {
+    "name": "Neelraj",
+    "phone": "9751070959",
+    "role": "MANAGER",
+    "title": "Manager",
+    "permissions": [
+      "stock.transfer",
+      "purchase.manage",
+      "customers.manage",
+      "trips.manage",
+      "sales.bill",
+      "payments.collect",
+      "attendance.manage",
+      "expenses.manage",
+      "reports.export"
+    ]
+  },
+  {
+    "name": "Saranya",
+    "phone": "9876543210",
+    "role": "MANAGER",
+    "title": "Sub manager",
+    "permissions": [
+      "customers.manage",
+      "sales.bill",
+      "payments.collect",
+      "attendance.manage",
+      "expenses.manage",
+      "reports.export"
+    ]
+  },
+  {
+    "name": "Suresh",
+    "phone": "8015444068",
+    "role": "DRIVER",
+    "title": "Driver",
+    "permissions": []
+  },
+  {
+    "name": "Velmurugan",
+    "phone": "6383836377",
+    "role": "DRIVER",
+    "title": "Driver",
+    "permissions": []
+  },
+  {
+    "name": "Manoj",
+    "phone": "6380482262",
+    "role": "DRIVER",
+    "title": "Driver",
+    "permissions": []
+  },
+  {
+    "name": "Sundar",
+    "phone": "9345024654",
+    "role": "DRIVER",
+    "title": "Driver",
+    "permissions": []
+  }
 ]

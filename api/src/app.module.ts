@@ -20,6 +20,7 @@ import { DelegationsController } from './users/delegations.controller';
 import { ProductionController } from './production/production.controller';
 import { PayrollController } from './payroll/payroll.controller';
 import { ExpensesController } from './expenses/expenses.controller';
+import { ReportsController } from './reports/reports.controller';
 import { ImportController } from './import/import.controller';
 import { MessagesController } from './messages/messages.controller';
 import { PrintController } from './print/print.controller';
@@ -32,7 +33,7 @@ import { ErrorsFilter } from './common/errors.filter';
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ ttl: 60_000, limit: cfg.RATE_GLOBAL_PER_MIN }])],
-  controllers: [AuthController, MastersController, StockController, PurchasesController, CustomersController, SalesController, TripsController, DriverController, UsersController, DelegationsController, ProductionController, ReturnsController, SettlementsController, ExpiryController, PayrollController, ExpensesController, ImportController, MessagesController, PrintController, BusinessController],
+  controllers: [AuthController, MastersController, StockController, PurchasesController, CustomersController, SalesController, TripsController, DriverController, UsersController, DelegationsController, ProductionController, ReturnsController, SettlementsController, ExpiryController, PayrollController, ExpensesController, ImportController, MessagesController, PrintController, BusinessController, ReportsController],
   providers: [Db, AuthService, StockService, SalesService, ReturnsService,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

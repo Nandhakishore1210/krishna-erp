@@ -7,7 +7,7 @@ import { Bundle, QItem, availableBase, clearAll, loadBundle, loadQueue, nextProv
 const T = (en: string, ta: string) => `${en} · ${ta}`;
 const rs = (paise: number) => (paise / 100).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
 const paise = (s: string | number) => Math.round(Number(s) * 100);
-type View = 'home' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue';
+type View = 'home' | 'customers' | 'customer' | 'return' | 'summary' | 'sale' | 'receipt' | 'queue' | 'report' | 'endtrip';
 
 export default function Driver() {
   const router = useRouter();
@@ -16,6 +16,7 @@ export default function Driver() {
   const [tripId, setTripId] = useState(''); const [areaF, setAreaF] = useState(''); const [search, setSearch] = useState(''); const [cust, setCust] = useState<any>(null);
   const [cart, setCart] = useState<Record<string, string>>({}); const [pay, setPay] = useState({ amount: '', mode: 'CASH' }); const [receipt, setReceipt] = useState<QItem | null>(null);
   const [payOnly, setPayOnly] = useState({ amount: '', mode: 'CASH' });
+  const [st, setSt] = useState(''); const [report, setReport] = useState<any>(null); const [cnt, setCnt] = useState<Record<string, string>>({}); const [cntNote, setCntNote] = useState('');
   const [retInvs, setRetInvs] = useState<any[]>([]); const [retInv, setRetInv] = useState<any>(null); const [retQty, setRetQty] = useState<Record<string, string>>({}); const [retType, setRetType] = useState('DAMAGED'); const [summary, setSummary] = useState<any>(null);
   const syncing = useRef(false);
 
@@ -62,18 +63,36 @@ export default function Driver() {
   const itemAvail = (p: any) => b && trip ? availableBase(b, q, trip.vehicle_location_id, p.item_id, packs) : 0;
   const overStock = cartLines.find(l => Number(l.qty) * Number(l.p.conversion_qty) > itemAvail(l.p) + 1e-9);
 
+  const paidNow = st === 'PAID_CASH' || st === 'PAID_UPI' ? total : st === 'PARTIAL' ? paise(pay.amount || 0) : 0;
+  const payMode = st === 'PAID_UPI' ? 'UPI' : st === 'PARTIAL' ? pay.mode : 'CASH';
+  const DENOMS = [500, 200, 100, 50, 20, 10, 5, 2, 1];
+  const counted = DENOMS.reduce((a, d) => a + d * Math.max(0, Math.floor(Number(cnt[d] || 0))), 0);
+  async function openReport() { setView('report'); setReport(null); try { setReport(await api('/driver/day-report')); } catch (e) { setMsg('Needs internet: ' + errText(e)); } }
+  async function openEndTrip() {
+    if (pending > 0) { setMsg(`Sync the ${pending} waiting item(s) first (open Queue), so the expected cash is complete`); return; }
+    setView('endtrip'); setCnt({}); setCntNote(''); setReport(null); try { setReport(await api('/driver/day-report')); } catch (e) { setMsg('Needs internet: ' + errText(e)); }
+  }
+  async function submitCount() {
+    if (!report) return; const diff = counted - paise(report.expectedCash) / 100;
+    if (Math.abs(diff) > 0.001 && !cntNote.trim()) { setMsg('The count does not match the expected cash. Write why in the note.'); return; }
+    if (!window.confirm(`Submit cash count ₹${counted}? You cannot change it afterwards.`)) return;
+    const denominations: Record<string, number> = {}; for (const d of DENOMS) if (Number(cnt[d]) > 0) denominations[String(d)] = Math.floor(Number(cnt[d]));
+    try { await api('/driver/end-trip', { method: 'POST', body: { denominations, notes: cntNote.trim() || undefined } }); setMsg('Cash count submitted. Hand the cash to the manager.'); setReport(await api('/driver/day-report')); setView('report'); } catch (e) { setMsg(errText(e)); }
+  }
   function enqueue(item: Omit<QItem, 'status' | 'createdAt'>) {
     const it: QItem = { ...item, status: 'PENDING', createdAt: new Date().toISOString() }; persistQ([...loadQueue(), it]); setReceipt(it);
     if (navigator.onLine) syncNow(); else setMsg('Saved offline — it will sync automatically');
   }
   function submitSale() {
-    if (!cust || !trip) return; const paid = paise(pay.amount || 0);
+    if (!cust || !trip) return; if (!st) { setMsg('Choose Paid, UPI, Partial or Unpaid'); return; }
+    const paid = paidNow; const mode = payMode;
+    if (st === 'PARTIAL' && (paid <= 0 || paid >= total)) { setMsg('For partial payment enter an amount above ₹0 and below the bill total'); return; }
     if (paid > total) { setMsg('Payment is more than the bill'); return; }
     enqueue({ kind: 'sale', customerName: cust.name, total: String(total / 100), paid: String(paid / 100),
       view: cartLines.map(l => ({ name: `${l.p.item_name} (${l.p.pack_name})`, qty: l.qty, amount: String(l.amount / 100) })),
       payload: { clientTxnId: crypto.randomUUID(), provisionalNo: nextProvisional(), tripId: trip.id, customerId: cust.id, invoiceDate: new Date().toISOString(), offline: !navigator.onLine,
-        lines: cartLines.map(l => ({ packId: l.p.pack_id, qty: l.qty })), payment: paid > 0 ? { amount: (paid / 100).toFixed(2), mode: pay.mode } : undefined } });
-    setCart({}); setPay({ amount: '', mode: 'CASH' }); setView('receipt');
+        lines: cartLines.map(l => ({ packId: l.p.pack_id, qty: l.qty })), payment: paid > 0 ? { amount: (paid / 100).toFixed(2), mode } : undefined } });
+    setCart({}); setPay({ amount: '', mode: 'CASH' }); setSt(''); setView('receipt');
   }
   function submitPayment() {
     if (!cust || !trip || !(Number(payOnly.amount) > 0)) return;
@@ -115,7 +134,9 @@ export default function Driver() {
         {trip.status === 'STOCK_LOADED' && <button onClick={startTrip} disabled={!online}>{T('Start trip', 'பயணம் தொடங்கு')}</button>}
         {trip.status === 'ASSIGNED' && <div className="sub">Waiting for the manager to load stock.</div>}</div>}
       {live && <button onClick={() => setView('customers')}>{T('Customers', 'வாடிக்கையாளர்கள்')}</button>}
+      <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openReport}>{T('Day report (shops, pending, cash)', 'இன்றைய அறிக்கை')}</button>
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={openSummary}>{T('Today’s collection', 'இன்றைய வசூல்')}</button>
+      {trip && trip.status !== 'ASSIGNED' && trip.status !== 'STOCK_LOADED' && <button onClick={openEndTrip} style={{ background: '#b4232c' }}>{T('End trip · count cash', 'பயணம் முடி · பணம் எண்ணு')}</button>}
       <button className="ghost" style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }} onClick={() => setView('queue')}>{T('Queue', 'வரிசை')} ({pending}{rejected ? ` · ${rejected} ✗` : ''})</button>
       {trip && <div className="card"><b>{T('Vehicle stock', 'வாகன இருப்பு')}</b>{b.stock.filter(s => s.location_id === trip.vehicle_location_id).map((s, i) => <div key={i} className="sub">{s.item}{s.batch_no ? ` [${s.batch_no}]` : ''}: {Number(s.qty)} {s.base_unit}</div>)}</div>}
       <button onClick={refresh} disabled={!online} style={{ background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>↻ Refresh</button>
@@ -152,16 +173,53 @@ export default function Driver() {
             : <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><button onClick={() => step(-1)}>−</button><b style={{ minWidth: 40, textAlign: 'center', fontSize: 22 }}>{v || 0}</b><button onClick={() => step(1)} disabled={avail <= 0}>+</button></div>}</div>; })}
       <div className="tot"><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{T('Total', 'மொத்தம்')}</span><b style={{ fontSize: 22 }}>{rs(total)}</b></div>
         {overStock && <div className="err">Not enough {overStock.p.item_name} on the vehicle</div>}
-        {cartLines.length > 0 && !overStock && <><input inputMode="decimal" placeholder={`${T('Paid now', 'செலுத்தியது')} ₹`} value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} />
-          <select value={pay.mode} onChange={e => setPay({ ...pay, mode: e.target.value })}><option>CASH</option><option>UPI</option><option>BANK</option></select>
-          <button onClick={submitSale}>{T('Submit', 'சமர்ப்பி')}</button></>}</div></>}
+        {cartLines.length > 0 && !overStock && <><div className="sub" style={{ marginTop: 6 }}>{T('How was it paid?', 'எப்படி செலுத்தினார்?')}</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+            {([['PAID_CASH', 'Paid · Cash', 'செலுத்தினார்'], ['PAID_UPI', 'Paid · UPI', 'UPI'], ['PARTIAL', 'Partly paid', 'பகுதி'], ['UNPAID', 'Unpaid', 'நிலுவை']] as const).map(([k, en, ta]) =>
+              <button key={k} onClick={() => setSt(k)} style={st === k ? undefined : { background: '#fff', color: '#1b1f24', border: '1px solid #cdd2da' }}>{T(en, ta)}</button>)}</div>
+          {st === 'PARTIAL' && <><input inputMode="decimal" placeholder={`${T('Amount paid now', 'இப்போது செலுத்தியது')} ₹`} value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} />
+            <select value={pay.mode} onChange={e => setPay({ ...pay, mode: e.target.value })}><option value="CASH">Cash</option><option value="UPI">UPI</option><option value="BANK">Bank</option></select></>}
+          {st && <div className="sub">{T('Paid now', 'செலுத்தியது')}: <b>{rs(paidNow)}</b> · {T('Balance on credit', 'நிலுவை')}: <b className={total - paidNow > 0 ? 'low' : ''}>{rs(Math.max(0, total - paidNow))}</b>{paidNow > 0 ? ` · ${payMode}` : ''}</div>}
+          <button onClick={submitSale} disabled={!st}>{T('Submit', 'சமர்ப்பி')}</button></>}</div></>}
+
+
+    {view === 'report' && <><Bar title={T('Day report', 'இன்றைய அறிக்கை')} back="home" />
+      {!report ? <p className="sub">Loading…</p> : <>
+        <div className="card"><div>{T('Billed today', 'இன்றைய விற்பனை')}: <b>{rs(paise(report.totals.billed))}</b> ({report.invoices.length})</div>
+          <div>{T('Collected', 'வசூல்')}: <b>{rs(paise(report.totals.collected))}</b></div>
+          <div className="sub">Cash {rs(paise(report.totals.cash))} · UPI {rs(paise(report.totals.upi))} · Bank {rs(paise(report.totals.bank))}</div>
+          <div>{T('Cash you must hand over', 'ஒப்படைக்க வேண்டிய பணம்')}: <b>{rs(paise(report.expectedCash))}</b></div>
+          <div>{T('Pending at these shops', 'நிலுவை')}: <b className={Number(report.totals.pendingAllShops) > 0 ? 'low' : ''}>{rs(paise(report.totals.pendingAllShops))}</b></div>
+          {report.returns > 0 && <div className="sub">Returns recorded: {report.returns}</div>}</div>
+        {report.shops.length === 0 && <div className="card">No sales yet today.</div>}
+        {report.shops.map((sh: any) => { const bill = Number(sh.billed), col = Number(sh.collected), pend = Number(sh.pending); const label = pend <= 0 ? 'CLEAR' : col <= 0 && bill > 0 ? 'UNPAID' : 'PENDING';
+          return <div key={sh.customer_id} className="card"><b>{sh.name}</b> <span className="pill">{label}</span>
+            <div className="sub">Billed {rs(paise(sh.billed))} · Paid {rs(paise(sh.collected))}{Number(sh.upi) > 0 ? ` (UPI ${rs(paise(sh.upi))})` : ''}</div>
+            <div>{T('Pending', 'நிலுவை')}: <b className={pend > 0 ? 'low' : ''}>{rs(paise(sh.pending))}</b></div></div>; })}
+        {report.invoices.length > 0 && <div className="card"><b>{T('Bills', 'பில்கள்')}</b>{report.invoices.map((i: any, k: number) => <div key={k} className="sub">{i.invoice_no ?? i.provisional_no} · {i.customer} · {rs(paise(i.total))} · {i.payment_status}</div>)}</div>}
+        {report.count ? <div className="card"><b>✓ {T('Cash count submitted', 'பணம் எண்ணப்பட்டது')}</b><div>{rs(paise(report.count.counted_total))} · {Number(report.count.difference) === 0 ? 'matches' : `${Number(report.count.difference) < 0 ? 'short' : 'excess'} ${rs(Math.abs(paise(report.count.difference)))}`}</div>
+            <div className="sub">{Object.entries(report.count.denominations as Record<string, number>).sort((a, b) => Number(b[0]) - Number(a[0])).map(([d, n]) => `₹${d} × ${n}`).join(' · ')}</div></div>
+          : trip && trip.status !== 'ASSIGNED' && trip.status !== 'STOCK_LOADED' && <button onClick={openEndTrip} style={{ background: '#b4232c' }}>{T('End trip · count cash', 'பயணம் முடி · பணம் எண்ணு')}</button>}
+        {report.settlement && <div className="sub">Office received ₹{report.settlement.cash_handed}</div>}</>}</>}
+
+    {view === 'endtrip' && <><Bar title={T('End trip · cash count', 'பணம் எண்ணு')} back="home" />
+      {!report ? <p className="sub">Loading…</p> : report.count ? <div className="card">Already submitted today. <button onClick={() => setView('report')}>View</button></div> : <>
+        <div className="card"><div>{T('Expected cash', 'எதிர்பார்க்கும் பணம்')}: <b>{rs(paise(report.expectedCash))}</b></div><div className="sub">Cash collected today from all shops. UPI and bank are not counted here.</div></div>
+        {DENOMS.map(d => <div key={d} className="card" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <b style={{ width: 70, fontSize: 18 }}>₹{d}</b><span className="sub">{d >= 20 ? 'notes' : 'notes / coins'}</span>
+          <input style={{ flex: 1 }} inputMode="numeric" placeholder="0" value={cnt[d] ?? ''} onChange={e => setCnt({ ...cnt, [d]: e.target.value.replace(/\D/g, '') })} aria-label={`Number of ₹${d}`} />
+          <span style={{ width: 90, textAlign: 'right' }}>{rs(d * 100 * Math.floor(Number(cnt[d] || 0)))}</span></div>)}
+        <div className="tot"><div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{T('Counted', 'எண்ணியது')}</span><b style={{ fontSize: 22 }}>{rs(counted * 100)}</b></div>
+          {(() => { const diff = Math.round((counted - Number(report.expectedCash)) * 100) / 100; return <div className={diff === 0 ? 'ok' : 'err'}>{diff === 0 ? '✓ Matches expected cash' : diff < 0 ? `Short by ${rs(Math.abs(diff) * 100)}` : `Excess ${rs(diff * 100)}`}</div>; })()}
+          {Math.abs(counted - Number(report.expectedCash)) > 0.001 && <textarea placeholder="Why is it different? (required)" value={cntNote} onChange={e => setCntNote(e.target.value)} />}
+          <button onClick={submitCount} disabled={!online}>{T('Submit count', 'சமர்ப்பி')}</button></div></>}</>}
 
     {view === 'receipt' && receipt && <><Bar title="Receipt" back="home" />
       <div className="card"><h3 style={{ marginTop: 0 }}>{receipt.invoiceNo ?? receipt.payload.provisionalNo ?? 'Payment'}</h3>
         <div className="sub">{receipt.status === 'SYNCED' ? '✓ Synced' : receipt.status === 'REJECTED' ? '✗ Rejected' : '⏳ Saved on phone — syncing'}</div>
         {receipt.status === 'REJECTED' && <div className="err">{receipt.error}</div>}
         <b>{receipt.customerName}</b>{(receipt.view ?? []).map((l, i) => <div key={i} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{l.name} × {l.qty}</span><span>{rs(paise(l.amount))}</span></div>)}
-        <hr /><div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{receipt.kind === 'sale' ? 'Total' : 'Received'}</b><b>{rs(paise(receipt.total ?? 0))}</b></div>{receipt.paid && Number(receipt.paid) > 0 && <div className="sub">Paid {rs(paise(receipt.paid))}</div>}</div>
+        <hr /><div style={{ display: 'flex', justifyContent: 'space-between' }}><b>{receipt.kind === 'sale' ? 'Total' : 'Received'}</b><b>{rs(paise(receipt.total ?? 0))}</b></div>{receipt.kind === 'sale' && <div className="sub">{Number(receipt.paid ?? 0) >= Number(receipt.total) ? '✓ PAID' : Number(receipt.paid ?? 0) > 0 ? `PARTLY PAID · ${rs(paise(receipt.paid ?? 0))} paid, ${rs(paise(Number(receipt.total) - Number(receipt.paid ?? 0)))} due` : `UNPAID · ${rs(paise(receipt.total ?? 0))} due`}</div>}</div>
       <button className="noprint" onClick={() => window.print()}>🖨 Print</button>
       {receipt.invoiceId && <button className="noprint" onClick={async () => { try { const r = await api<any>(`/print/invoice/${receipt.invoiceId}?paper=58`); window.location.href = `intent:base64,${r.base64}#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;`; } catch (e) { setMsg(errText(e)); } }}>🖨 Thermal printer (RawBT)</button>}
       {cust?.phone && <a className="noprint" href={`https://wa.me/${(cust.phone as string).replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(waText(receipt))}`} target="_blank" rel="noopener noreferrer"><button>WhatsApp</button></a>}

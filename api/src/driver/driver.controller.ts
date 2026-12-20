@@ -9,6 +9,10 @@ import { audit } from '../common/audit';
 import { ReturnsService } from '../returns/returns.service';
 import { returnSchema } from '../returns/returns.controller';
 import { expectedFor } from '../settlements/settlements.controller';
+import { ConflictException } from '@nestjs/common';
+
+export const DENOMS = [500, 200, 100, 50, 20, 10, 5, 2, 1] as const;   // live Indian notes and coins (no 2000 note)
+const endTripSchema = z.object({ denominations: z.record(z.string(), z.number().int().min(0).max(100000)), notes: z.string().max(300).optional() }).strict();
 
 const sale = z.object({
   clientTxnId: uuid, provisionalNo: z.string().max(40).optional(), tripId: uuid, customerId: uuid, invoiceDate: z.string().datetime({ offset: true }).optional(),
@@ -85,6 +89,60 @@ export class DriverController {
       const st = (await c.query(`SELECT cash_handed::text, difference::text FROM driver_cash_settlements WHERE driver_id=$1 AND settle_date=$2 AND voided_at IS NULL`, [ctx.userId, today])).rows[0] ?? null;
       const sales = (await c.query(`SELECT COALESCE(SUM(grand_total),0)::numeric(14,2)::text AS total, count(*)::int AS invoices FROM invoices WHERE driver_id=$1 AND status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date=$2::date`, [ctx.userId, today])).rows[0];
       return { date: today, sales, collected: exp, settlement: st };
+    });
+  }
+
+
+  /** The day at a glance: every shop visited, what was billed, collected and is still pending; cash expected; the end-of-day count if done. */
+  @Get('day-report')
+  dayReport(@Req() req: any) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      const today = (await c.query('SELECT biz_today()::text d')).rows[0].d;
+      const shops = (await c.query(
+        `WITH inv AS (SELECT customer_id, count(*)::int n, SUM(grand_total) billed FROM invoices WHERE driver_id=$1 AND status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date=$2::date GROUP BY customer_id),
+              pay AS (SELECT customer_id, COALESCE(SUM(amount) FILTER (WHERE mode='CASH'),0) cash, COALESCE(SUM(amount) FILTER (WHERE mode='UPI'),0) upi, COALESCE(SUM(amount) FILTER (WHERE mode='BANK'),0) bank, SUM(amount) total
+                      FROM customer_payments WHERE collected_by=$1 AND status='POSTED' AND mode IN ('CASH','UPI','BANK') AND (paid_at AT TIME ZONE 'Asia/Kolkata')::date=$2::date GROUP BY customer_id)
+         SELECT cu.id AS customer_id, cu.name, COALESCE(inv.n,0) AS invoices, COALESCE(inv.billed,0)::numeric(14,2)::text AS billed,
+                COALESCE(pay.cash,0)::numeric(14,2)::text AS cash, COALESCE(pay.upi,0)::numeric(14,2)::text AS upi, COALESCE(pay.bank,0)::numeric(14,2)::text AS bank,
+                COALESCE(pay.total,0)::numeric(14,2)::text AS collected, o.outstanding::numeric(14,2)::text AS pending
+         FROM customers cu JOIN v_customer_outstanding o ON o.customer_id=cu.id LEFT JOIN inv ON inv.customer_id=cu.id LEFT JOIN pay ON pay.customer_id=cu.id
+         WHERE inv.customer_id IS NOT NULL OR pay.customer_id IS NOT NULL ORDER BY cu.name`, [ctx.userId, today])).rows;
+      const invoices = (await c.query(
+        `SELECT i.invoice_no, i.provisional_no, cu.name AS customer, i.grand_total::text AS total, i.paid_amount::text AS paid, i.payment_status FROM invoices i JOIN customers cu ON cu.id=i.customer_id
+         WHERE i.driver_id=$1 AND i.status='POSTED' AND (i.invoice_date AT TIME ZONE 'Asia/Kolkata')::date=$2::date ORDER BY i.invoice_date`, [ctx.userId, today])).rows;
+      const exp = await expectedFor(c, ctx.userId, today);
+      const returns = (await c.query(`SELECT count(*)::int n FROM returns WHERE created_by=$1 AND (created_at AT TIME ZONE 'Asia/Kolkata')::date=$2::date AND status<>'CANCELLED'`, [ctx.userId, today])).rows[0].n;
+      const count = (await c.query(`SELECT counted_total::text, expected_cash::text, difference::text, denominations, notes FROM driver_cash_counts WHERE driver_id=$1 AND count_date=$2 AND voided_at IS NULL`, [ctx.userId, today])).rows[0] ?? null;
+      const settlement = (await c.query(`SELECT cash_handed::text, difference::text FROM driver_cash_settlements WHERE driver_id=$1 AND settle_date=$2 AND voided_at IS NULL`, [ctx.userId, today])).rows[0] ?? null;
+      const t = (await c.query(`SELECT COALESCE(SUM(billed::numeric),0)::text b, COALESCE(SUM(collected::numeric),0)::text c, COALESCE(SUM(pending::numeric),0)::text p FROM json_to_recordset($1::json) AS x(billed text, collected text, pending text)`, [JSON.stringify(shops)])).rows[0];
+      return { date: today, shops, invoices, totals: { billed: t.b, collected: t.c, pendingAllShops: t.p, cash: exp.cash, upi: exp.upi, bank: exp.bank }, expectedCash: exp.cash, returns, count, settlement, denominations: DENOMS };
+    });
+  }
+
+  /** End of trip: the driver counts the cash by note and coin. Saved for the manager to check against what is handed over. */
+  @Post('end-trip')
+  endTrip(@Req() req: any, @Body(new ZodPipe(endTripSchema)) b: z.infer<typeof endTripSchema>) {
+    const ctx: Ctx = req.ctx;
+    for (const k of Object.keys(b.denominations)) if (!(DENOMS as readonly number[]).includes(Number(k))) throw new BadRequestException(`₹${k} is not a note or coin in use`);
+    const counted = DENOMS.reduce((a, d) => a + d * (b.denominations[String(d)] ?? 0), 0);
+    return this.db.tx(ctx, async c => {
+      const today = (await c.query('SELECT biz_today()::text d')).rows[0].d;
+      const exp = await expectedFor(c, ctx.userId, today);
+      const diff = Math.round((counted - Number(exp.cash)) * 100) / 100;
+      if (diff !== 0 && !b.notes?.trim()) throw new BadRequestException('The count does not match the expected cash. Add a note explaining the shortage or excess.');
+      const sales = (await c.query(`SELECT COALESCE(SUM(grand_total),0)::numeric(14,2)::text AS billed, COALESCE(SUM(grand_total - paid_amount),0)::numeric(14,2)::text AS credit FROM invoices WHERE driver_id=$1 AND status='POSTED' AND (invoice_date AT TIME ZONE 'Asia/Kolkata')::date=$2::date`, [ctx.userId, today])).rows[0];
+      const trip = (await c.query(`SELECT id FROM trips WHERE driver_id=$1 AND trip_date=$2::date AND status NOT IN ('CANCELLED') ORDER BY sequence DESC LIMIT 1`, [ctx.userId, today])).rows[0];
+      const clean: Record<string, number> = {}; for (const d of DENOMS) if (b.denominations[String(d)]) clean[String(d)] = b.denominations[String(d)];
+      let row;
+      try {
+        row = (await c.query(
+          `INSERT INTO driver_cash_counts (business_id,driver_id,count_date,trip_id,denominations,counted_total,expected_cash,expected_upi,difference,billed_today,credit_given,notes)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+          [ctx.businessId, ctx.userId, today, trip?.id ?? null, JSON.stringify(clean), counted.toFixed(2), exp.cash, exp.upi, diff.toFixed(2), sales.billed, sales.credit, b.notes?.trim() ?? null])).rows[0];
+      } catch (e: any) { if (e.code === '23505') throw new ConflictException('You have already submitted today’s cash count. Ask the manager if it needs correcting.'); throw e; }
+      await audit(c, ctx, 'CASH_COUNT', 'driver_cash_counts', row.id, null, { counted, expected: exp.cash, difference: diff, denominations: clean });
+      return { id: row.id, counted: counted.toFixed(2), expectedCash: exp.cash, difference: diff.toFixed(2) };
     });
   }
 

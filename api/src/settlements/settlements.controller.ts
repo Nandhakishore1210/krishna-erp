@@ -31,7 +31,8 @@ export class SettlementsController {
         `SELECT p.receipt_no, p.amount::text, p.mode, p.paid_at, cu.name AS customer FROM customer_payments p JOIN customers cu ON cu.id=p.customer_id
          WHERE p.collected_by=$1 AND p.status='POSTED' AND p.mode IN ('CASH','UPI','BANK') AND (p.paid_at AT TIME ZONE 'Asia/Kolkata')::date=$2::date ORDER BY p.paid_at`, [driverId, date])).rows;
       const existing = (await c.query(`SELECT id, cash_handed::text, difference::text FROM driver_cash_settlements WHERE driver_id=$1 AND settle_date=$2 AND voided_at IS NULL`, [driverId, date])).rows[0] ?? null;
-      return { driver: drv.name, date, expected: exp, receipts, settlement: existing };
+      const driverCount = (await c.query(`SELECT counted_total::text, difference::text, denominations, notes, created_at FROM driver_cash_counts WHERE driver_id=$1 AND count_date=$2 AND voided_at IS NULL`, [driverId, date])).rows[0] ?? null;
+      return { driver: drv.name, date, expected: exp, receipts, settlement: existing, driverCount };
     });
   }
 

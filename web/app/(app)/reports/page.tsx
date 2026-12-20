@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { api, errText, inr } from '@/lib/api';
+import { downloadCsv } from '@/lib/csv';
 
 export default function Reports() {
   const today = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
@@ -9,6 +10,14 @@ export default function Reports() {
   const Row = ({ l, v, b, neg }: { l: string; v: string; b?: boolean; neg?: boolean }) => <tr><td style={b ? { fontWeight: 600 } : { paddingLeft: 20 }}>{l}</td><td className={`n ${Number(v) < 0 ? 'low' : ''}`} style={b ? { fontWeight: 600 } : undefined}>{neg && Number(v) > 0 ? '− ' : ''}{inr(v)}</td></tr>;
   return (<><h2>Profit &amp; loss</h2>{err && <div className="err" role="alert">{err}</div>}
     <div className="card"><div className="row"><div><label>From</label><input type="date" value={from} onChange={e => setFrom(e.target.value)} /></div><div><label>To</label><input type="date" value={to} max={today} onChange={e => setTo(e.target.value)} /></div></div>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '8px 0' }}>
+        <button className="ghost" onClick={() => { setFrom(today); setTo(today); }}>Today</button>
+        <button className="ghost" onClick={() => { setFrom(today.slice(0, 8) + '01'); setTo(today); }}>This month</button>
+        <button className="ghost" onClick={() => { setFrom(today.slice(0, 5) + '01-01'); setTo(today); }}>This year</button>
+        {r && <button onClick={() => downloadCsv(`krishna-profit-loss-${from}-to-${to}`, [{ key: 'line', label: 'Line' }, { key: 'amount', label: 'Amount', money: true }], [
+          { line: 'Sales before GST', amount: r.revenue }, { line: 'Credit notes for returns', amount: r.creditNotes }, { line: 'Net sales', amount: r.netRevenue }, { line: 'Cost of goods sold', amount: r.costOfGoodsSold }, { line: 'Gross profit', amount: r.grossProfit },
+          { line: 'Damaged / expired / lost stock', amount: r.stockLosses }, ...r.expensesByCategory.map((e: any) => ({ line: e.category, amount: e.amount })), { line: 'Total expenses', amount: r.expensesTotal }, { line: 'Salaries', amount: r.salaries }, { line: 'Net profit', amount: r.netProfit }])}>⬇ Download Excel/CSV</button>}
+        <button className="ghost" onClick={() => window.print()}>🖨 Print / PDF</button></div>
       {r && <><table><tbody>
         <Row l={`Sales (${r.invoices} invoices, before GST)`} v={r.revenue} b /><Row l="Credit notes for returns" v={r.creditNotes} neg /><Row l="Net sales" v={r.netRevenue} b />
         <Row l="Cost of goods sold" v={r.costOfGoodsSold} neg /><Row l="Gross profit" v={r.grossProfit} b />
