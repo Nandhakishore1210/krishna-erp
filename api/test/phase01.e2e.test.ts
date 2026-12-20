@@ -95,7 +95,7 @@ describe('phase 1: masters, stock ledger, purchases, transfers', () => {
     expect(p.body.conversion_qty).toBe('0.500');
     expect((await api().post(`/packs/${p.body.id}/prices`).set(as(admin)).send({ price: '30', minPrice: '40' })).status).toBe(400);
     expect((await api().post(`/packs/${p.body.id}/prices`).set(as(admin)).send({ price: '30', minPrice: '27' })).status).toBe(201);
-    const v = await api().post('/vehicles').set(as(admin)).send({ regNo: 'tn99zz0001' });
+    const v = await api().post('/vehicles').set(as(admin)).send({ regNo: 'tn99zz0001', vehicleType: 'Jeeto' });
     expect(v.body.location_id).toBeDefined(); ids.vehicle = v.body.location_id;
   });
   it('rejects loose pack for an item that does not allow it', async () => {

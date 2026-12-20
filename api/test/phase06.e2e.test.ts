@@ -83,8 +83,8 @@ describe('Phase 6 — driver day report, cash count, downloads', () => {
     await dup(await api().post('/vendors').set(as(t.admin)).send({ name: 'Another One', gstin: '33ABCDE1234F1Z5' }), /GSTIN/i);
     // area, vehicle
     await dup(await api().post('/areas').set(as(t.admin)).send({ name: ' ' + areas[0].name.toUpperCase() + ' ' }), /area with this name/i);
-    const veh = await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'TN 09 AB 5555', description: 'x' }); expect(veh.status).toBe(201);
-    await dup(await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'tn09-ab5555', description: 'y' }), /registration number/i);
+    const veh = await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'TN 09 AB 5555', vehicleType: 'Supro', description: 'x' }); expect(veh.status).toBe(201);
+    await dup(await api().post('/vehicles').set(as(t.admin)).send({ regNo: 'tn09-ab5555', vehicleType: 'Supro', description: 'y' }), /registration number/i);
     // customers: same name in the same area or same phone is refused; same name in another area is fine
     const mk = (b: any) => api().post('/customers').set(as(t.admin)).send({ type: 'SHOP', areaId: areas[0].id, ...b });
     const a = await mk({ name: 'Murugan Stores', phone: '9822222222' }); expect(a.status).toBe(201);

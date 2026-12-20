@@ -27,7 +27,7 @@ export async function seed(url: string, opts: { businessName?: string; adminPhon
     const areaIds: string[] = [];
     if (demo) {
     for (const a of ['Area 1', 'Area 2', 'Area 3']) areaIds.push((await c.query('INSERT INTO areas (business_id,name) VALUES ($1,$2) RETURNING id', [b.id, a])).rows[0].id);
-    const veh = (await c.query('INSERT INTO vehicles (business_id,reg_no,description) VALUES ($1,$2,$3) RETURNING id', [b.id, 'TN01AB1234', 'Delivery van 1'])).rows[0];
+    const veh = (await c.query('INSERT INTO vehicles (business_id,reg_no,vehicle_type,description) VALUES ($1,$2,$3,$4) RETURNING id', [b.id, 'TN01AB1234', 'Jeeto', 'Delivery van 1'])).rows[0];
     await c.query("INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,'Vehicle TN01AB1234','VEHICLE',$2)", [b.id, veh.id]);
     for (let n = 1; n <= 10; n++) await c.query("INSERT INTO customers (business_id,type,name,owner_name,phone,area_id) VALUES ($1,'SHOP',$2,$3,$4,$5)", [b.id, 'Sample Shop ' + n, 'Owner ' + n, '98000000' + String(n).padStart(2, '0'), areaIds[(n - 1) % 3]]);
     for (let n = 1; n <= 5; n++) await c.query("INSERT INTO customers (business_id,type,name,phone,area_id) VALUES ($1,'INDIVIDUAL',$2,$3,$4)", [b.id, 'Sample Customer ' + n, '97000000' + String(n).padStart(2, '0'), areaIds[(n - 1) % 3]]);

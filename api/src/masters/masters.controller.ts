@@ -18,7 +18,8 @@ const priceSchema = z.object({
 }).refine(v => v.minPrice === undefined || Number(v.minPrice) <= Number(v.price), { message: 'minPrice cannot exceed price', path: ['minPrice'] });
 const packPatch = z.object({ name: text(80), sku: z.string().max(40), barcode: z.string().max(40), isActive: z.boolean() }).partial().strict();
 const nameOnly = z.object({ name: text(100) });
-const vehicleSchema = z.object({ regNo: text(20), description: z.string().max(200).optional() });
+export const VEHICLE_TYPES = ['Jeeto', 'Jeeto (Strong)', 'Ashok Leyland', 'Supro'] as const;
+const vehicleSchema = z.object({ regNo: text(20), vehicleType: z.enum(VEHICLE_TYPES), description: z.string().max(200).optional() });
 const locationSchema = z.object({ name: text(100), type: z.enum(['WAREHOUSE', 'FACTORY', 'DEPOT', 'IN_TRANSIT', 'DAMAGED', 'EXPIRED', 'INSPECTION', 'WASTAGE']), areaId: uuid.optional() });
 
 const colMap: Record<string, string> = { name: 'name', kind: 'kind', baseUnit: 'base_unit', hsnCode: 'hsn_code', gstRate: 'gst_rate', allowLoose: 'allow_loose',
@@ -135,14 +136,15 @@ export class MastersController {
       await audit(c, ctx, 'CREATE', 'locations', rows[0].id, null, rows[0]); return rows[0];
     });
   }
+  @Get('vehicle-types') vehicleTypes() { return VEHICLE_TYPES; }
   @Get('vehicles') vehicles(@Req() req: any) { return this.db.tx(req.ctx, async c => (await c.query('SELECT v.*, l.id AS location_id FROM vehicles v LEFT JOIN locations l ON l.vehicle_id=v.id ORDER BY reg_no')).rows); }
   /** A vehicle is a stock location: creating one creates its VEHICLE location in the same transaction. */
   @Perm('masters.manage') @Post('vehicles')
   addVehicle(@Req() req: any, @Body(new ZodPipe(vehicleSchema)) b: z.infer<typeof vehicleSchema>) {
     const ctx: Ctx = req.ctx;
     return this.db.tx(ctx, async c => {
-      const v = (await c.query('INSERT INTO vehicles (business_id,reg_no,description) VALUES ($1,$2,$3) RETURNING *', [ctx.businessId, b.regNo.toUpperCase(), b.description ?? null])).rows[0];
-      const l = (await c.query(`INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,$2,'VEHICLE',$3) RETURNING id`, [ctx.businessId, `Vehicle ${v.reg_no}`, v.id])).rows[0];
+      const v = (await c.query('INSERT INTO vehicles (business_id,reg_no,vehicle_type,description) VALUES ($1,$2,$3,$4) RETURNING *', [ctx.businessId, b.regNo.toUpperCase(), b.vehicleType, b.description ?? null])).rows[0];
+      const l = (await c.query(`INSERT INTO locations (business_id,name,type,vehicle_id) VALUES ($1,$2,'VEHICLE',$3) RETURNING id`, [ctx.businessId, `${b.vehicleType} ${v.reg_no}`, v.id])).rows[0];
       await audit(c, ctx, 'CREATE', 'vehicles', v.id, null, v);
       return { ...v, location_id: l.id };
     });
