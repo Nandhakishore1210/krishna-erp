@@ -13,7 +13,8 @@
       "payments.collect",
       "attendance.manage",
       "expenses.manage",
-      "reports.export"
+      "reports.export",
+      "prices.manage"
     ]
   },
   {
@@ -27,7 +28,8 @@
       "payments.collect",
       "attendance.manage",
       "expenses.manage",
-      "reports.export"
+      "reports.export",
+      "prices.manage"
     ]
   },
   {

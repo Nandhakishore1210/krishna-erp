@@ -100,4 +100,31 @@ describe('Phase 6 — driver day report, cash count, downloads', () => {
     expect((await api().patch(`/customers/${b.body.id}`).set(as(t.admin)).send({ isActive: false })).body.is_active).toBe(false);
     void items;
   });
+
+  it('vendors, products and packs can be edited; prices need their own permission and keep history', async () => {
+    const mgrId = (await t.db.query(`SELECT id FROM users WHERE phone='9000000002'`)).rows[0].id;
+    const v1 = (await api().post('/vendors').set(as(t.admin)).send({ name: 'Edit Vendor A', phone: '9844444444' })).body;
+    const v2 = (await api().post('/vendors').set(as(t.admin)).send({ name: 'Edit Vendor B' })).body;
+    expect((await api().patch(`/vendors/${v2.id}`).set(as(t.admin)).send({ name: 'edit  vendor a' })).status).toBe(409);
+    expect((await api().patch(`/vendors/${v2.id}`).set(as(t.admin)).send({ phone: '9844444444' })).status).toBe(409);
+    const e1 = await api().patch(`/vendors/${v1.id}`).set(as(t.admin)).send({ name: 'Edit Vendor A2', phone: '', address: 'Poolambadi', isActive: false });
+    expect(e1.status).toBe(200); expect(e1.body).toMatchObject({ name: 'Edit Vendor A2', phone: null, address: 'Poolambadi', is_active: false });
+
+    const flour = (await api().get('/items').set(as(t.admin))).body.find((i: any) => i.name === 'Rice Flour');
+    const pk = flour.packs.find((p: any) => p.name === '500 g pack');
+    expect((await api().patch(`/packs/${pk.id}`).set(as(t.admin)).send({ name: '1 kg pack' })).status).toBe(409);
+    expect((await api().patch(`/packs/${pk.id}`).set(as(t.admin)).send({ name: '500 g pouch', sku: 'RF-500' })).body).toMatchObject({ name: '500 g pouch', sku: 'RF-500' });
+    expect((await api().patch(`/items/${flour.id}`).set(as(t.admin)).send({ gstRate: 5, minStock: 10 })).body).toMatchObject({ gst_rate: '5.00' });
+
+    const setP = (tok: string, body: any) => api().post(`/packs/${pk.id}/prices`).set(as(tok)).send(body);
+    expect((await setP(t.mgr, { price: '30' })).status).toBe(403);
+    const cur = (await api().get('/users').set(as(t.admin))).body.find((u: any) => u.id === mgrId).permissions;
+    await api().put(`/users/${mgrId}/permissions`).set(as(t.admin)).send({ codes: [...cur, 'prices.manage'] });
+    expect((await setP(t.mgr, { price: '35', minPrice: '30' })).status).toBe(201);
+    expect((await setP(t.mgr, { price: '40', minPrice: '45' })).status).toBe(400);
+    const after = (await api().get('/items').set(as(t.mgr))).body.find((i: any) => i.name === 'Rice Flour').packs.find((p: any) => p.id === pk.id);
+    expect(after.prices.ALL).toMatchObject({ price: '35.00', min_price: '30.00' });
+    expect((await api().get(`/packs/${pk.id}/prices`).set(as(t.mgr))).body.length).toBeGreaterThanOrEqual(2);   // the old price is still in the history
+    expect((await api().patch(`/items/${flour.id}`).set(as(t.mgr)).send({ gstRate: 12 })).status).toBe(403);   // managers cannot edit products
+  });
 });

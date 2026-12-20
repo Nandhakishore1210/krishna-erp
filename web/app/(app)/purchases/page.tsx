@@ -10,6 +10,7 @@ export default function Purchases() {
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [busy, setBusy] = useState(false);
   const [h, setH] = useState({ vendorId: '', billNo: '', billDate: new Date().toISOString().slice(0, 10), locationId: '' });
   const [lines, setLines] = useState([blank()]); const [txn, setTxn] = useState(() => crypto.randomUUID());
+  const [vf, setVf] = useState({ id: '', name: '', phone: '', gstin: '', address: '', isActive: true });
   const [vn, setVn] = useState(''); const [pay, setPay] = useState({ vendorId: '', amount: '', mode: 'CASH' });
   const load = () => Promise.all([api('/purchases'), api('/vendors')]).then(([p, v]) => { setList(p); setVendors(v); }).catch(e => setErr(errText(e)));
   useEffect(() => { load(); Promise.all([api('/items'), api('/locations')]).then(([i, l]) => { setItems(i); setLocs(l.filter((x: any) => ['WAREHOUSE', 'FACTORY', 'DEPOT'].includes(x.type))); }); }, []);
@@ -25,7 +26,16 @@ export default function Purchases() {
     const reason = window.prompt('Reason for cancelling this purchase?'); if (!reason) return;
     try { await api(`/purchases/${id}/cancel`, { method: 'POST', body: { reason } }); load(); } catch (x) { setErr(errText(x)); }
   }
-  async function addVendor(e: React.FormEvent) { e.preventDefault(); try { await api('/vendors', { method: 'POST', body: { name: vn } }); setVn(''); load(); } catch (x) { setErr(errText(x)); } }
+  async function saveVendor(e: React.FormEvent) {
+    e.preventDefault(); setErr('');
+    const body = { name: vf.name.trim(), phone: vf.phone.trim(), gstin: vf.gstin.trim().toUpperCase(), address: vf.address.trim() };
+    try {
+      if (vf.id) await api(`/vendors/${vf.id}`, { method: 'PATCH', body: { ...body, isActive: vf.isActive } });
+      else await api('/vendors', { method: 'POST', body: { name: body.name, phone: body.phone || undefined, gstin: body.gstin || undefined, address: body.address || undefined } });
+      setVf({ id: '', name: '', phone: '', gstin: '', address: '', isActive: true }); load();
+    } catch (x) { setErr(errText(x)); }
+  }
+  const editVendor = (v: any) => { setErr(''); setVf({ id: v.id, name: v.name, phone: v.phone ?? '', gstin: v.gstin ?? '', address: v.address ?? '', isActive: v.is_active !== false }); };
   async function payVendor(e: React.FormEvent) { e.preventDefault(); try { await api(`/vendors/${pay.vendorId}/payments`, { method: 'POST', body: { amount: pay.amount, mode: pay.mode } }); setPay({ ...pay, amount: '' }); setMsg('Payment recorded'); load(); } catch (x) { setErr(errText(x)); } }
   return (<>
     <h2>Purchases</h2>{err && <div className="err" role="alert">{err}</div>}{msg && <div className="okmsg">{msg}</div>}
@@ -47,9 +57,15 @@ export default function Purchases() {
         </div>); })}
       <button type="button" className="ghost" onClick={() => setLines([...lines, blank()])}>+ Add line</button>{' '}<button disabled={busy}>{busy ? 'Posting…' : 'Post purchase'}</button></form>}
     <div className="card"><h3 style={{ marginTop: 0 }}>Vendors</h3>
-      <table><thead><tr><th>Vendor</th><th className="n">We owe</th></tr></thead><tbody>{vendors.map(v => <tr key={v.id}><td>{v.name}</td><td className="n">{inr(v.payable)}</td></tr>)}</tbody></table>
+      <table><thead><tr><th>Vendor</th><th>Phone</th><th>GSTIN</th><th className="n">We owe</th>{edit && <th></th>}</tr></thead><tbody>{vendors.map(v => <tr key={v.id} style={v.is_active === false ? { opacity: .55 } : undefined}><td>{v.name}{v.is_active === false && <span className="pill" style={{ marginLeft: 6 }}>inactive</span>}</td><td>{v.phone ?? '—'}</td><td>{v.gstin ?? '—'}</td><td className="n">{inr(v.payable)}</td>{edit && <td><button className="ghost" onClick={() => editVendor(v)}>Edit</button></td>}</tr>)}</tbody></table>
+      {edit && <form onSubmit={saveVendor} className="card" style={{ marginTop: 12, background: '#f7f8fb' }}><b>{vf.id ? `Edit vendor · ${vf.name}` : 'New vendor'}</b><div className="row">
+        <div><label>Name</label><input value={vf.name} onChange={e => setVf({ ...vf, name: e.target.value })} required /></div>
+        <div><label>Phone</label><input inputMode="tel" value={vf.phone} onChange={e => setVf({ ...vf, phone: e.target.value })} /></div>
+        <div><label>GSTIN</label><input value={vf.gstin} maxLength={15} onChange={e => setVf({ ...vf, gstin: e.target.value.toUpperCase() })} /></div>
+        <div><label>Address</label><input value={vf.address} onChange={e => setVf({ ...vf, address: e.target.value })} /></div></div>
+        {vf.id && <label style={{ display: 'block', margin: '8px 0' }}><input type="checkbox" checked={vf.isActive} onChange={e => setVf({ ...vf, isActive: e.target.checked })} /> Active</label>}
+        <div style={{ display: 'flex', gap: 8, marginTop: 8 }}><button>{vf.id ? 'Save changes' : 'Add vendor'}</button>{vf.id && <button type="button" className="ghost" onClick={() => setVf({ id: '', name: '', phone: '', gstin: '', address: '', isActive: true })}>Cancel</button>}</div></form>}
       {edit && <div className="row" style={{ marginTop: 12 }}>
-        <form onSubmit={addVendor} style={{ display: 'flex', gap: 8 }}><input placeholder="New vendor name" value={vn} onChange={e => setVn(e.target.value)} required /><button>Add</button></form>
         <form onSubmit={payVendor} style={{ display: 'flex', gap: 8 }}>
           <select value={pay.vendorId} onChange={e => setPay({ ...pay, vendorId: e.target.value })} required><option value="">Pay vendor…</option>{vendors.map(v => <option key={v.id} value={v.id}>{v.name}</option>)}</select>
           <input placeholder="₹" inputMode="decimal" value={pay.amount} onChange={e => setPay({ ...pay, amount: e.target.value })} required />

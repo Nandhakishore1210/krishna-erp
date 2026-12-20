@@ -16,6 +16,7 @@ const priceSchema = z.object({
   customerType: z.enum(['SHOP', 'INDIVIDUAL']).nullable().default(null),
   price: nonNegMoney, minPrice: nonNegMoney.optional(), maxDiscountPct: z.number().min(0).max(100).optional(), effectiveFrom: isoDate.optional(),
 }).refine(v => v.minPrice === undefined || Number(v.minPrice) <= Number(v.price), { message: 'minPrice cannot exceed price', path: ['minPrice'] });
+const packPatch = z.object({ name: text(80), sku: z.string().max(40), barcode: z.string().max(40), isActive: z.boolean() }).partial().strict();
 const nameOnly = z.object({ name: text(100) });
 const vehicleSchema = z.object({ regNo: text(20), description: z.string().max(200).optional() });
 const locationSchema = z.object({ name: text(100), type: z.enum(['WAREHOUSE', 'FACTORY', 'DEPOT', 'IN_TRANSIT', 'DAMAGED', 'EXPIRED', 'INSPECTION', 'WASTAGE']), areaId: uuid.optional() });
@@ -34,7 +35,9 @@ export class MastersController {
     const ctx: Ctx = req.ctx;
     return this.db.tx(ctx, async c => {
       const { rows } = await c.query(
-        `SELECT i.*, COALESCE((SELECT json_agg(p ORDER BY p.conversion_qty) FROM item_packs p WHERE p.item_id=i.id AND p.is_active),'[]') AS packs
+        `SELECT i.*, COALESCE((SELECT json_agg(to_jsonb(p) || jsonb_build_object('prices', COALESCE((SELECT jsonb_object_agg(COALESCE(t.customer_type,'ALL'), jsonb_build_object('price', t.price::text, 'min_price', t.min_price::text, 'since', t.effective_from))
+            FROM (SELECT DISTINCT ON (x.customer_type) x.customer_type, x.price, x.min_price, x.effective_from FROM price_list_items x WHERE x.pack_id=p.id AND x.effective_from <= biz_today() ORDER BY x.customer_type, x.effective_from DESC, x.created_at DESC) t), '{}'::jsonb)) ORDER BY p.conversion_qty)
+          FROM item_packs p WHERE p.item_id=i.id AND p.is_active),'[]') AS packs
          FROM items i WHERE ($1::text IS NULL OR i.name ILIKE '%'||$1||'%') ORDER BY i.name LIMIT 500`, [q?.slice(0, 50) ?? null]);
       return rows.map(r => this.strip(ctx, r));
     });
@@ -67,6 +70,19 @@ export class MastersController {
     });
   }
 
+  @Perm('masters.manage') @Patch('packs/:id')
+  updatePack(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(packPatch)) b: z.infer<typeof packPatch>) {
+    const ctx: Ctx = req.ctx; const keys = Object.keys(b);
+    if (!keys.length) throw new BadRequestException('Nothing to update');
+    const cm: Record<string, string> = { name: 'name', sku: 'sku', barcode: 'barcode', isActive: 'is_active' };
+    return this.db.tx(ctx, async c => {
+      const old = (await c.query('SELECT * FROM item_packs WHERE id=$1 FOR UPDATE', [id])).rows[0]; if (!old) throw new NotFoundException();
+      const { rows } = await c.query(`UPDATE item_packs SET ${keys.map((k, i) => `${cm[k]}=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`, [id, ...keys.map(k => { const v = (b as any)[k]; return v === '' ? null : v; })]);
+      await audit(c, ctx, 'UPDATE', 'item_packs', id, old, rows[0]);
+      return rows[0];
+    });
+  }
+
   @Perm('masters.manage') @Post('items/:id/packs')
   addPack(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(packSchema)) b: z.infer<typeof packSchema>) {
     const ctx: Ctx = req.ctx;
@@ -82,7 +98,7 @@ export class MastersController {
     });
   }
 
-  @Perm('masters.manage') @Post('packs/:id/prices')
+  @Perm('prices.manage') @Post('packs/:id/prices')
   setPrice(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(priceSchema)) b: z.infer<typeof priceSchema>) {
     const ctx: Ctx = req.ctx;
     return this.db.tx(ctx, async c => {

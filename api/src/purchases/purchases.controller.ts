@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Req } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Db, Ctx } from '../db/db.service';
 import { Perm, Roles } from '../auth/guards';
@@ -7,6 +7,7 @@ import { audit } from '../common/audit';
 import { StockService } from '../stock/stock.service';
 
 const vendorSchema = z.object({ name: text(120), phone: z.string().regex(/^[0-9+]{8,15}$/).optional(), gstin: z.string().regex(/^[0-9A-Z]{15}$/, 'GSTIN must be 15 characters').optional(), address: z.string().max(300).optional() });
+const vendorPatch = z.object({ name: text(120), phone: z.string().regex(/^[0-9+]{8,15}$/).or(z.literal('')), gstin: z.string().regex(/^[0-9A-Z]{15}$/, 'GSTIN must be 15 characters').or(z.literal('')), address: z.string().max(300), isActive: z.boolean() }).partial().strict();
 const purchaseSchema = z.object({
   vendorId: uuid, billNo: text(40), billDate: isoDate, locationId: uuid, clientTxnId: uuid.optional(),
   lines: z.array(z.object({ itemId: uuid, qty: posQty, rate: nonNegRate, gstRate: z.number().min(0).max(100).optional(), batchNo: z.string().max(40).optional(), expiryDate: isoDate.optional(), mfgDate: isoDate.optional() })).min(1).max(100),
@@ -29,6 +30,19 @@ export class PurchasesController {
     return this.db.tx(ctx, async c => {
       const { rows } = await c.query('INSERT INTO vendors (business_id,name,phone,gstin,address) VALUES ($1,$2,$3,$4,$5) RETURNING *', [ctx.businessId, b.name, b.phone ?? null, b.gstin ?? null, b.address ?? null]);
       await audit(c, ctx, 'CREATE', 'vendors', rows[0].id, null, rows[0]); return rows[0];
+    });
+  }
+
+  @Perm('purchase.manage') @Patch('vendors/:id')
+  updateVendor(@Req() req: any, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(vendorPatch)) b: z.infer<typeof vendorPatch>) {
+    const ctx: Ctx = req.ctx; const keys = Object.keys(b);
+    if (!keys.length) throw new BadRequestException('Nothing to update');
+    const cm: Record<string, string> = { name: 'name', phone: 'phone', gstin: 'gstin', address: 'address', isActive: 'is_active' };
+    return this.db.tx(ctx, async c => {
+      const old = (await c.query('SELECT * FROM vendors WHERE id=$1 FOR UPDATE', [id])).rows[0]; if (!old) throw new NotFoundException();
+      const { rows } = await c.query(`UPDATE vendors SET ${keys.map((k, i) => `${cm[k]}=$${i + 2}`).join(',')} WHERE id=$1 RETURNING *`, [id, ...keys.map(k => { const v = (b as any)[k]; return v === '' ? null : v; })]);
+      await audit(c, ctx, 'UPDATE', 'vendors', id, old, rows[0]);
+      return rows[0];
     });
   }
 
