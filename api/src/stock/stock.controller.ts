@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Put, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Db, Ctx } from '../db/db.service';
 import { Perm, Roles, hasPerm } from '../auth/guards';
@@ -15,6 +15,7 @@ const transferSchema = z.object({
   fromLocationId: uuid, toLocationId: uuid, notes: z.string().max(300).optional(),
   lines: z.array(z.object({ itemId: uuid, batchId: uuid.optional(), qty: posQty })).min(1).max(100),
 });
+const areaMinSchema = z.object({ locationId: uuid, itemId: uuid, minQty: z.string().regex(/^\d{1,11}(\.\d{1,3})?$/, 'Enter a quantity such as 25 or 12.5') }).strict();
 const receiveSchema = z.object({ lines: z.array(z.object({ lineId: uuid, qtyReceived: qty.refine(v => Number(v) >= 0, 'must be 0 or more'), remarks: z.string().max(200).optional() })).optional() });
 
 @Roles('ADMIN', 'MANAGER')
@@ -29,6 +30,29 @@ export class StockController {
        FROM stock_balances b JOIN items i ON i.id=b.item_id JOIN locations l ON l.id=b.location_id LEFT JOIN batches bt ON bt.id=b.batch_id
        WHERE b.qty<>0 AND ($1::uuid IS NULL OR b.item_id=$1) AND ($2::uuid IS NULL OR b.location_id=$2)
        ORDER BY i.name, l.name, bt.expiry_date NULLS LAST LIMIT 1000`, [uuidOrNull(itemId), uuidOrNull(locationId)])).rows);
+  }
+
+  /** Minimum stock per location (area depot, warehouse, vehicle) with what is there now, so low areas stand out. */
+  @Get('area-minimums')
+  areaMins(@Req() req: any) {
+    return this.db.tx(req.ctx, async c => (await c.query(
+      `SELECT m.location_id, l.name AS location, m.item_id, i.name AS item, i.base_unit, m.min_qty::text,
+              COALESCE((SELECT SUM(b.qty) FROM stock_balances b WHERE b.location_id=m.location_id AND b.item_id=m.item_id),0)::text AS qty,
+              COALESCE((SELECT SUM(b.qty) FROM stock_balances b WHERE b.location_id=m.location_id AND b.item_id=m.item_id),0) < m.min_qty AS low
+       FROM location_min_stock m JOIN locations l ON l.id=m.location_id JOIN items i ON i.id=m.item_id WHERE l.is_active ORDER BY low DESC, l.name, i.name`)).rows);
+  }
+  /** Set (or with minQty 0, clear) the minimum of one item at one location. */
+  @Perm('masters.manage') @Put('area-minimums')
+  setAreaMin(@Req() req: any, @Body(new ZodPipe(areaMinSchema)) b: z.infer<typeof areaMinSchema>) {
+    const ctx: Ctx = req.ctx;
+    return this.db.tx(ctx, async c => {
+      if (!(await c.query('SELECT 1 FROM locations WHERE id=$1 AND is_active', [b.locationId])).rowCount) throw new BadRequestException('Unknown location');
+      if (!(await c.query('SELECT 1 FROM items WHERE id=$1', [b.itemId])).rowCount) throw new BadRequestException('Unknown item');
+      if (Number(b.minQty) === 0) await c.query('DELETE FROM location_min_stock WHERE location_id=$1 AND item_id=$2', [b.locationId, b.itemId]);
+      else await c.query(`INSERT INTO location_min_stock (business_id,location_id,item_id,min_qty,updated_by) VALUES ($1,$2,$3,$4,$5)
+                          ON CONFLICT (location_id,item_id) DO UPDATE SET min_qty=EXCLUDED.min_qty, updated_by=EXCLUDED.updated_by, updated_at=now()`, [ctx.businessId, b.locationId, b.itemId, b.minQty, ctx.userId]);
+      await audit(c, ctx, 'SET_AREA_MIN', 'location_min_stock', b.locationId, null, b); return { ok: true };
+    });
   }
 
   @Get('movements')

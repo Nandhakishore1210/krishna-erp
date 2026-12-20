@@ -7,6 +7,10 @@ export default function Stock() {
   const me = useMe(); const adj = can(me, 'stock.adjust');
   const [rows, setRows] = useState<any[]>([]); const [items, setItems] = useState<any[]>([]); const [locs, setLocs] = useState<any[]>([]);
   const [err, setErr] = useState(''); const [msg, setMsg] = useState(''); const [loc, setLoc] = useState('');
+  const mins = can(me, 'masters.manage'); const [am, setAm] = useState<any[]>([]); const [mf, setMf] = useState({ locationId: '', itemId: '', minQty: '' });
+  const loadMins = () => api('/stock/area-minimums').then(setAm).catch(() => undefined);
+  useEffect(() => { loadMins(); }, []);
+  async function saveMin(e: React.FormEvent) { e.preventDefault(); setErr(''); setMsg(''); try { await api('/stock/area-minimums', { method: 'PUT', body: mf }); setMsg(Number(mf.minQty) === 0 ? 'Minimum cleared' : 'Minimum saved'); setMf({ ...mf, minQty: '' }); loadMins(); } catch (x) { setErr(errText(x)); } }
   const [f, setF] = useState({ locationId: '', itemId: '', qtyDelta: '', reason: 'OPENING', note: '', unitCost: '', batchNo: '', expiryDate: '', batchId: '' });
   const load = () => api(`/stock/on-hand${loc ? `?locationId=${loc}` : ''}`).then(setRows).catch(e => setErr(errText(e)));
   useEffect(() => { Promise.all([api('/items'), api('/locations')]).then(([i, l]) => { setItems(i); setLocs(l); }).catch(e => setErr(errText(e))); }, []);
@@ -39,5 +43,13 @@ export default function Stock() {
         {rows.map((r, i) => { const low = Number(r.min_stock) > 0 && Number(r.qty) < Number(r.min_stock);
           return <tr key={i}><td>{r.item}</td><td>{r.location}</td><td>{r.batch_no ?? '—'}</td><td>{r.expiry_date?.slice(0, 10) ?? '—'}</td><td className={`n ${low ? 'low' : ''}`}>{num(r.qty)} {r.base_unit}</td></tr>; })}
         {!rows.length && <tr><td colSpan={5} style={{ color: '#667085' }}>No stock recorded yet. Post opening stock above.</td></tr>}</tbody></table></div>
+    <div className="card"><h3 style={{ marginTop: 0 }}>Minimum stock by area / location</h3>
+      {mins && <form onSubmit={saveMin}><div className="row">
+        <div><label>Area / location</label><select required value={mf.locationId} onChange={e => setMf({ ...mf, locationId: e.target.value })}><option value="">Select…</option>{locs.filter(l => l.is_active).map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+        <div><label>Item</label><select required value={mf.itemId} onChange={e => setMf({ ...mf, itemId: e.target.value })}><option value="">Select…</option>{items.map(i => <option key={i.id} value={i.id}>{i.name}</option>)}</select></div>
+        <div><label>Minimum ({items.find(i => i.id === mf.itemId)?.base_unit ?? 'base unit'}) — 0 clears</label><input required inputMode="decimal" value={mf.minQty} onChange={e => setMf({ ...mf, minQty: e.target.value })} /></div></div><button>Save minimum</button></form>}
+      <table style={{ marginTop: 12 }}><thead><tr><th>Area / location</th><th>Item</th><th className="n">On hand</th><th className="n">Minimum</th><th></th></tr></thead><tbody>
+        {am.map(r => <tr key={r.location_id + r.item_id}><td>{r.location}</td><td>{r.item}</td><td className={`n ${r.low ? 'low' : ''}`}>{num(r.qty)} {r.base_unit}</td><td className="n">{num(r.min_qty)} {r.base_unit}</td><td>{r.low ? <span className="low">Below minimum</span> : 'OK'}</td></tr>)}
+        {!am.length && <tr><td colSpan={5} style={{ color: '#667085' }}>No area minimums set.</td></tr>}</tbody></table></div>
   </>);
 }

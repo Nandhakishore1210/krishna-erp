@@ -183,3 +183,26 @@ describe('Phase 4 — daily wage entered per day', () => {
     expect((await q(`SELECT wage FROM attendance WHERE employee_id=$1`, [mon.body.id]))[0].wage).toBeNull();   // monthly staff never carry a day wage
   });
 });
+
+describe('Rice stock report and per-area minimum stock', () => {
+  it('rice report: closing matches the stock ledger, and every line adds up', async () => {
+    const to = (await q(`SELECT biz_today()::text d`))[0].d, from = (await q(`SELECT (biz_today() - 30)::text d`))[0].d;
+    const r = (await api().get(`/reports/export?type=rice&from=${from}&to=${to}`).set(as(t.admin))).body;
+    expect(r.rows.length).toBeGreaterThan(0);
+    for (const x of r.rows) expect(Number(x.opening) + Number(x.bought) - Number(x.used) - Number(x.wasted) + Number(x.adjusted)).toBeCloseTo(Number(x.closing), 3);
+    const ledger = Number((await q(`SELECT COALESCE(SUM(m.qty),0)::text s FROM stock_movements m JOIN items i ON i.id=m.item_id WHERE i.kind='RAW' AND i.name ILIKE '%rice%'`))[0].s);
+    expect(Number(r.rows[r.rows.length - 1].closing)).toBeCloseTo(ledger, 3);
+  });
+  it('sets, lists and clears a minimum for one item at one location; managers need the permission', async () => {
+    const loc = (await api().get('/locations').set(as(t.admin))).body.find((l: any) => l.type === 'WAREHOUSE');
+    const item = (await api().get('/items').set(as(t.admin))).body[0];
+    const body = { locationId: loc.id, itemId: item.id, minQty: '99999' };
+    expect((await api().put('/stock/area-minimums').set(as(t.drv)).send(body)).status).toBe(403);
+    expect((await api().put('/stock/area-minimums').set(as(t.admin)).send({ ...body, minQty: 'abc' })).status).toBe(400);
+    expect((await api().put('/stock/area-minimums').set(as(t.admin)).send(body)).status).toBe(200);
+    const row = (await api().get('/stock/area-minimums').set(as(t.admin))).body.find((x: any) => x.location_id === loc.id && x.item_id === item.id);
+    expect(row.min_qty).toBe('99999.000'); expect(row.low).toBe(true);
+    await api().put('/stock/area-minimums').set(as(t.admin)).send({ ...body, minQty: '0' });
+    expect((await api().get('/stock/area-minimums').set(as(t.admin))).body.find((x: any) => x.location_id === loc.id && x.item_id === item.id)).toBeUndefined();
+  });
+});
